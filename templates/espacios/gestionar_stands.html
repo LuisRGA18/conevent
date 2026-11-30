@@ -139,6 +139,86 @@
             </div>
         </div>
     </div>
+
+    <!-- Sección de Solicitudes de Cambio de Stand Pendientes -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card bg-dark border-secondary shadow-lg">
+                <div class="card-header border-secondary bg-black bg-opacity-20 py-3 d-flex align-items-center justify-content-between">
+                    <h5 class="mb-0 text-warning fw-semibold">
+                        <i class="fas fa-exchange-alt me-2"></i>Solicitudes de Cambio de Stand Pendientes
+                    </h5>
+                    {% if solicitudes_cambio %}
+                        <span class="badge bg-warning text-dark">{{ solicitudes_cambio|length }} pendiente(s)</span>
+                    {% endif %}
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover align-middle mb-0" style="--bs-table-bg: transparent;">
+                            <thead class="text-muted small border-secondary">
+                                <tr>
+                                    <th class="ps-3">Proyecto</th>
+                                    <th>Carrera / Grupo</th>
+                                    <th>Stand Actual</th>
+                                    <th>Motivo de Solicitud</th>
+                                    <th class="text-center pe-3" style="width: 280px;">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody class="border-secondary">
+                                {% for solicitud in solicitudes_cambio %}
+                                <tr>
+                                    <td class="ps-3">
+                                        <span class="fw-semibold text-white d-block">{{ solicitud.proyecto.titulo }}</span>
+                                        <span class="badge bg-secondary">{{ solicitud.proyecto.codigo }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="text-white-50 small d-block">{{ solicitud.proyecto.carrera.nombre|default:"Sin Carrera" }}</span>
+                                        <small class="text-muted">Grupo: {{ solicitud.proyecto.grupo|default:"N/A" }}</small>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info text-dark">
+                                            <i class="fas fa-map-marker-alt me-1"></i>{{ solicitud.stand.numero }} ({{ solicitud.stand.get_zona_display }})
+                                        </span>
+                                    </td>
+                                    <td class="text-white-50 small">{{ solicitud.motivo_cambio }}</td>
+                                    <td class="text-center pe-3">
+                                        <div class="d-flex flex-column gap-2 align-items-center justify-content-center">
+                                            <div class="d-flex gap-2">
+                                                <form action="{% url 'procesar_cambio_stand' solicitud.pk 'aprobar' %}" method="post" class="d-inline">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-sm btn-success px-3">
+                                                        <i class="fas fa-check me-1"></i>Aprobar
+                                                    </button>
+                                                </form>
+                                                <button type="button" class="btn btn-sm btn-danger px-3" data-bs-toggle="collapse" data-bs-target="#rechazar-stand-{{ solicitud.pk }}">
+                                                    <i class="fas fa-times me-1"></i>Rechazar
+                                                </button>
+                                            </div>
+
+                                            <div class="collapse w-100" id="rechazar-stand-{{ solicitud.pk }}">
+                                                <form action="{% url 'procesar_cambio_stand' solicitud.pk 'rechazar' %}" method="post" class="d-flex gap-2 mt-2">
+                                                    {% csrf_token %}
+                                                    <input type="text" name="motivo_rechazo" placeholder="Motivo de rechazo..." class="form-control form-control-sm bg-dark text-white border-secondary" required>
+                                                    <button type="submit" class="btn btn-sm btn-danger"><i class="fas fa-paper-plane"></i></button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted small">
+                                        <i class="fas fa-check-circle text-success me-2"></i>No hay solicitudes de cambio de stand pendientes.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <style>

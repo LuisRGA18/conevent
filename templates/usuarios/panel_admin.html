@@ -198,7 +198,6 @@
         <th>Integrantes</th>
         <th class="text-center">Mesas</th>
         <th class="text-center">Stand / Mesa (Fase 1)</th>
-        <th class="text-center">Estatus Oficial</th>
         <th class="text-center">Eval. Externa</th>
         <th class="text-center">Eval. Docente</th>
         <th>Asignar Evaluador</th>
@@ -232,7 +231,11 @@
         </td>
         <td>
             <span class="text-white-50 small d-block">{{ proyecto.carrera.nombre|default:"Sin Carrera" }}</span>
-            <small class="text-muted">Grupo: {{ proyecto.grupo|default:"N/A" }}</small>
+            {% if proyecto.grupo %}
+                <span class="badge bg-dark border border-secondary text-info mt-1">Grupo: {{ proyecto.grupo }}</span>
+            {% else %}
+                <small class="text-muted">Grupo: S/G</small>
+            {% endif %}
         </td>
         <td>
             <details>
@@ -277,16 +280,6 @@
             {% else %}
                 <span class="text-muted small italic"><i class="fas fa-exclamation-triangle text-warning me-1"></i>Sin Asignar</span>
             {% endif %}
-        </td>
-        <td class="text-center">
-            <form action="{% url 'cambiar_estatus_proyecto' proyecto.pk %}" method="post" class="d-inline">
-                {% csrf_token %}
-                <select name="nuevo_estatus" onchange="this.form.submit()" class="form-select form-select-sm d-inline-block {% if proyecto.estatus == 'aprobado' %}text-success border-success{% elif proyecto.estatus == 'rechazado' %}text-danger border-danger{% else %}text-warning border-warning{% endif %}" style="width: auto; background-color: rgba(0,0,0,0.3);">
-                    {% for val, name in estatus_choices %}
-                    <option value="{{ val }}" {% if proyecto.estatus == val %}selected{% endif %}>{{ name }}</option>
-                    {% endfor %}
-                </select>
-            </form>
         </td>
          <td class="text-center">
             {% if proyecto.num_externas %}

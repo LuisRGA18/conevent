@@ -62,8 +62,14 @@ def gestionar_stands_view(request):
 
     stands = Stand.objects.all().order_by('planta__nivel', 'numero').select_related('planta')
     
+    solicitudes_cambio = AsignacionStand.objects.filter(
+        cambio_solicitado=True,
+        cambio_autorizado__isnull=True
+    ).select_related('proyecto', 'stand')
+    
     return render(request, 'espacios/gestionar_stands.html', {
         'stands': stands,
+        'solicitudes_cambio': solicitudes_cambio,
     })
 
 @login_required(login_url='/auth/login/')
@@ -182,7 +188,7 @@ def asignar_stand_manual_view(request, stand_pk):
     
     proyectos_qs = Proyecto.objects.filter(evento=evento) if evento else Proyecto.objects.all()
     proyectos_disponibles = proyectos_qs.exclude(
-        asignaciones_stands__activa=True
+        asignacionstand__activa=True
     ).exclude(estatus='rechazado').order_by('carrera__clave', 'titulo')
     
     asignacion_actual = AsignacionStand.objects.filter(
