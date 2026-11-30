@@ -42,6 +42,9 @@
     .file-btn { background: #22252d; border: 1px solid #3d4351; padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 500; margin-right: 12px; }
     .file-message { font-size: 14px; color: #98a2b3; }
     .file-input { position: absolute; left: 0; top: 0; height: 100%; width: 100%; opacity: 0; cursor: pointer; }
+    .stand-option-card { transition: all 0.2s ease; border-width: 2px !important; }
+    .stand-option-card:hover { transform: translateY(-2px); border-color: rgba(0, 210, 255, 0.4) !important; }
+    .cursor-pointer { cursor: pointer; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 </style>
 
@@ -368,10 +371,19 @@
                 <div class="step-number">2</div>
                 <div class="step-label">Integrantes del Equipo</div>
             </div>
+            <div class="step-line"></div>
+            <div class="step" id="step-indicator-3">
+                <div class="step-number">3</div>
+                <div class="step-label">Lugar / Stand</div>
+            </div>
         </div>
 
         <form id="project-wizard-form" method="POST" enctype="multipart/form-data">
             {% csrf_token %}
+            <!-- Inputs ocultos para selección y temporizador de stand -->
+            <input type="hidden" name="modo_asignacion_stand" id="modo_asignacion_stand" value="manual">
+            <input type="hidden" name="stand_seleccionado_id" id="stand_seleccionado_id" value="">
+            <input type="hidden" name="timer_expirado" id="timer_expirado" value="0">
             
             <div class="wizard-step active" id="wizard-step-1">
                 <div class="form-section-title">1. Información General del Proyecto</div>
@@ -471,7 +483,99 @@
 
                 <div class="wizard-buttons">
                     <button type="button" class="btn btn-secondary" onclick="prevStep(1)">&larr; Regresar al Paso 1</button>
-                    <button type="submit" class="btn btn-success">Finalizar y Registrar Proyecto 🚀</button>
+                    <button type="button" class="btn btn-primary" onclick="nextStep(3)">Continuar al Paso 3 &rarr;</button>
+                </div>
+            </div>
+
+            <div class="wizard-step" id="wizard-step-3">
+                <div class="form-section-title">3. Asignación de Lugar / Stand</div>
+                <p class="section-subtitle">Elige cómo deseas definir la ubicación física de tu proyecto en el recinto del evento.</p>
+
+                <!-- Selección de Alternativa -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="card bg-dark border-secondary p-3 h-100 cursor-pointer stand-option-card border-info" id="card-opcion-manual" onclick="seleccionarOpcionAsignacion('manual')">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="opcion_stand_radio" id="radio-manual" value="manual" checked>
+                                <label class="form-check-label text-white fw-bold" for="radio-manual">
+                                    <i class="fas fa-map-marked-alt text-info me-1"></i> Seleccionar lugar en el mapa ahora
+                                </label>
+                            </div>
+                            <small class="text-white-50 ms-4 d-block mt-1">
+                                Explora el plano arquitectónico y reserva tu stand disponible durante 90 segundos para completar tu registro.
+                            </small>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card bg-dark border-secondary p-3 h-100 cursor-pointer stand-option-card" id="card-opcion-auto" onclick="seleccionarOpcionAsignacion('automatico')">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="opcion_stand_radio" id="radio-auto" value="automatico">
+                                <label class="form-check-label text-white fw-bold" for="radio-auto">
+                                    <i class="fas fa-magic text-warning me-1"></i> Asignar lugar automáticamente
+                                </label>
+                            </div>
+                            <small class="text-white-50 ms-4 d-block mt-1">
+                                Omitir selección manual. El sistema distribuirá tu lugar de forma contigua con los proyectos de tu misma carrera.
+                            </small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Panel de Selección Manual en el Mapa -->
+                <div id="seccion-mapa-wizard" class="card bg-dark border-secondary mb-4 shadow">
+                    <!-- Barra de Temporizador -->
+                    <div class="card-header bg-black bg-opacity-30 border-secondary d-flex justify-content-between align-items-center py-2 flex-wrap gap-2">
+                        <div>
+                            <span class="text-white fw-semibold small"><i class="fas fa-layer-group text-info me-1"></i>Selección en Plano</span>
+                            <span id="wizard-stand-seleccionado-badge" class="badge bg-secondary ms-2">Ningún stand seleccionado</span>
+                        </div>
+                        <div id="wizard-timer-container" class="d-none align-items-center gap-2">
+                            <span class="text-white-50 small"><i class="fas fa-stopwatch text-warning me-1"></i>Reserva temporal:</span>
+                            <span id="wizard-timer-display" class="badge bg-warning text-dark px-3 py-2 fw-bold font-monospace fs-6">01:30</span>
+                        </div>
+                    </div>
+
+                    <!-- Pestañas de Planta si hay varias -->
+                    <div class="p-3 border-bottom border-secondary d-flex align-items-center gap-2 flex-wrap" id="wizard-tabs-plantas-wrapper">
+                        <span class="text-muted small me-2">Planta / Nivel:</span>
+                        <div id="wizard-tabs-plantas" class="d-flex gap-2 flex-wrap"></div>
+                    </div>
+
+                    <!-- Contenedor del Mapa SVG -->
+                    <div class="card-body bg-black bg-opacity-40 p-3 d-flex justify-content-center align-items-center" style="overflow-x: auto; min-height: 380px;">
+                        <div id="wizard-mapa-svg-container" class="w-100 d-flex justify-content-center align-items-center">
+                            <div class="text-center py-4" id="wizard-map-loader">
+                                <div class="spinner-border spinner-border-sm text-info mb-2" role="status"></div>
+                                <p class="text-muted small mb-0">Cargando distribución del recinto...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-footer bg-black bg-opacity-20 border-secondary py-2 d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+                        <div class="d-flex gap-3 text-muted">
+                            <span><i class="fas fa-square me-1" style="color: #4b5563;"></i> Libre</span>
+                            <span><i class="fas fa-square me-1" style="color: #059669;"></i> Ocupado</span>
+                            <span><i class="fas fa-square me-1" style="color: #f59e0b;"></i> Reservado</span>
+                            <span><i class="fas fa-square me-1" style="color: #00d2ff;"></i> Tu Selección</span>
+                        </div>
+                        <span class="text-white-50 fst-italic">Haz clic en un stand libre para apartarlo.</span>
+                    </div>
+                </div>
+
+                <!-- Notificación amigable cuando expira o modo automático -->
+                <div id="alerta-tiempo-expirado" class="alert alert-warning bg-dark border-warning text-warning d-none mb-3">
+                    <i class="fas fa-clock me-2"></i>
+                    <strong>El tiempo de selección expiró (1:30 min).</strong> Tu proyecto se guardará exitosamente y el lugar se asignará automáticamente mediante la distribución contigua del sistema.
+                </div>
+
+                <div id="alerta-modo-automatico" class="alert alert-info bg-dark border-info text-info d-none mb-3">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Has seleccionado <strong>Asignación Automática</strong>. Al finalizar, el sistema colocará tu proyecto en el primer stand contiguo disponible de tu carrera.
+                </div>
+
+                <div class="wizard-buttons">
+                    <button type="button" class="btn btn-secondary" onclick="prevStep(2)">&larr; Regresar al Paso 2</button>
+                    <button type="submit" class="btn btn-success" id="btn-finalizar-registro">Finalizar y Registrar Proyecto 🚀</button>
                 </div>
             </div>
         </form>
@@ -496,6 +600,13 @@
                 return;
             }
         }
+
+        // Si avanza al Paso 3, inicializar el mapa si aún no se ha cargado
+        if(step === 3) {
+            if(!wizardMapaData || wizardMapaData.length === 0) {
+                cargarWizardMapa();
+            }
+        }
         
         document.getElementById(`wizard-step-${currentStep}`).classList.remove('active');
         document.getElementById(`step-indicator-${currentStep}`).classList.remove('active');
@@ -514,6 +625,295 @@
         
         document.getElementById(`wizard-step-${currentStep}`).classList.add('active');
         document.getElementById(`step-indicator-${currentStep}`).classList.add('active');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // LÓGICA DE ASIGNACIÓN DE STAND, TEMPORIZADOR (90S) Y MAPA
+    // ─────────────────────────────────────────────────────────────
+    let wizardMapaData = [];
+    let wizardPlantaActiva = 0;
+    let standSeleccionadoId = null;
+    let timerInterval = null;
+    let tiempoRestante = 90; // 1:30 minutos
+    let timerExpirado = false;
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    function seleccionarOpcionAsignacion(modo) {
+        const modoInput = document.getElementById('modo_asignacion_stand');
+        const cardManual = document.getElementById('card-opcion-manual');
+        const cardAuto = document.getElementById('card-opcion-auto');
+        const radioManual = document.getElementById('radio-manual');
+        const radioAuto = document.getElementById('radio-auto');
+        const seccionMapa = document.getElementById('seccion-mapa-wizard');
+        const alertaAuto = document.getElementById('alerta-modo-automatico');
+        const alertaExpirado = document.getElementById('alerta-tiempo-expirado');
+
+        modoInput.value = modo;
+
+        if (modo === 'manual') {
+            cardManual.classList.add('border-info');
+            cardAuto.classList.remove('border-info');
+            radioManual.checked = true;
+            seccionMapa.classList.remove('d-none');
+            alertaAuto.classList.add('d-none');
+        } else {
+            cardAuto.classList.add('border-info');
+            cardManual.classList.remove('border-info');
+            radioAuto.checked = true;
+            seccionMapa.classList.add('d-none');
+            alertaAuto.classList.remove('d-none');
+            alertaExpirado.classList.add('d-none');
+            // Liberar si había algún stand seleccionado
+            if (standSeleccionadoId) {
+                liberarStandEnBackend(standSeleccionadoId);
+                limpiarSeleccionStand();
+            }
+        }
+    }
+
+    async function cargarWizardMapa() {
+        const loader = document.getElementById('wizard-map-loader');
+        const svgContainer = document.getElementById('wizard-mapa-svg-container');
+        try {
+            const resp = await fetch('/api/stands/mapa/');
+            if (!resp.ok) throw new Error("Error al obtener datos del mapa.");
+            wizardMapaData = await resp.json();
+            if (!wizardMapaData || wizardMapaData.length === 0) {
+                svgContainer.innerHTML = '<p class="text-muted small py-4 text-center">No se encontraron plantas configuradas para este evento.</p>';
+                return;
+            }
+            renderizarWizardTabs();
+            renderizarWizardPlanta(0);
+        } catch (err) {
+            svgContainer.innerHTML = `<p class="text-warning small py-4 text-center"><i class="fas fa-exclamation-triangle me-1"></i>${err.message}</p>`;
+        }
+    }
+
+    function renderizarWizardTabs() {
+        const tabsContainer = document.getElementById('wizard-tabs-plantas');
+        if (!tabsContainer || !wizardMapaData) return;
+        tabsContainer.innerHTML = '';
+        wizardMapaData.forEach((planta, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `btn btn-sm ${idx === 0 ? 'btn-info text-white' : 'btn-outline-secondary'}`;
+            btn.innerText = planta.planta_nombre || `Nivel ${planta.nivel}`;
+            btn.onclick = () => {
+                document.querySelectorAll('#wizard-tabs-plantas button').forEach(b => b.className = 'btn btn-sm btn-outline-secondary');
+                btn.className = 'btn btn-sm btn-info text-white';
+                wizardPlantaActiva = idx;
+                renderizarWizardPlanta(idx);
+            };
+            tabsContainer.appendChild(btn);
+        });
+    }
+
+    function renderizarWizardPlanta(idx) {
+        const svgContainer = document.getElementById('wizard-mapa-svg-container');
+        if (!svgContainer || !wizardMapaData[idx]) return;
+
+        const p = wizardMapaData[idx];
+        const filas = Math.max(p.filas || 8, 8);
+        const columnas = Math.max(p.columnas || 8, 8);
+        
+        const cellW = 54;
+        const cellH = 46;
+        const gapX = 14;
+        const gapY = 14;
+        const padX = 30;
+        const padY = 30;
+
+        const totalW = padX * 2 + columnas * (cellW + gapX);
+        const totalH = padY * 2 + filas * (cellH + gapY);
+
+        let nodesHtml = '';
+        (p.stands || []).forEach(stand => {
+            const c = (stand.pos_col > 0) ? stand.pos_col - 1 : 0;
+            const r = (stand.pos_fila > 0) ? stand.pos_fila - 1 : 0;
+            const x = padX + c * (cellW + gapX);
+            const y = padY + r * (cellH + gapY);
+
+            const tieneProyecto = !!(stand.proyecto || stand.proyecto_asignado);
+            const esMio = (standSeleccionadoId && standSeleccionadoId == stand.id);
+            const bloqueadoPorOtro = stand.bloqueado && !stand.bloqueado_por_mi && !esMio;
+
+            let fill = '#374151'; // Libre (gris oscuro)
+            let stroke = '#6b7280';
+            let textColor = '#ffffff';
+            let cursor = 'pointer';
+            let statusLabel = 'Libre';
+
+            if (esMio) {
+                fill = '#00d2ff';
+                stroke = '#38bdf8';
+                textColor = '#0b0f19';
+                statusLabel = 'Tu selección (apartado)';
+            } else if (tieneProyecto) {
+                fill = '#065f46';
+                stroke = '#10b981';
+                textColor = '#d1fae5';
+                cursor = 'not-allowed';
+                statusLabel = 'Ocupado';
+            } else if (bloqueadoPorOtro) {
+                fill = '#92400e';
+                stroke = '#f59e0b';
+                textColor = '#fef3c7';
+                cursor = 'not-allowed';
+                statusLabel = 'Reservado por otro alumno';
+            }
+
+            nodesHtml += `
+                <g class="wizard-stand-node" data-id="${stand.id}" data-num="${stand.numero}" data-libre="${!tieneProyecto && !bloqueadoPorOtro}" style="cursor:${cursor};" onclick="intentarSeleccionarStand(${stand.id}, '${stand.numero}', ${!tieneProyecto && !bloqueadoPorOtro})">
+                    <title>Stand ${stand.numero} (${statusLabel})</title>
+                    <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${esMio ? '3' : '1.5'}" />
+                    <text x="${x + cellW / 2}" y="${y + cellH / 2 + 5}" fill="${textColor}" font-size="11" font-weight="bold" text-anchor="middle" pointer-events="none">${stand.numero}</text>
+                </g>
+            `;
+        });
+
+        svgContainer.innerHTML = `
+            <svg viewBox="0 0 ${totalW} ${totalH}" style="max-width:100%; height:auto; background: rgba(0,0,0,0.3); border-radius:8px;">
+                ${nodesHtml}
+            </svg>
+        `;
+    }
+
+    async function intentarSeleccionarStand(standId, standNum, esLibre) {
+        if (!esLibre && standSeleccionadoId != standId) {
+            alert(`El stand ${standNum} no está disponible actualmente.`);
+            return;
+        }
+
+        // Si ya era el stand seleccionado, no re-bloquear
+        if (standSeleccionadoId === standId) return;
+
+        // Intentar bloquear en el backend (90 segundos)
+        try {
+            const csrftoken = getCookie('csrftoken');
+            const resp = await fetch(`/api/stands/${standId}/bloquear/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
+                }
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.exito) {
+                alert(data.mensaje || "No se pudo reservar el stand.");
+                cargarWizardMapa();
+                return;
+            }
+
+            // Éxito: asignar stand a inputs y UI
+            standSeleccionadoId = standId;
+            document.getElementById('stand_seleccionado_id').value = standId;
+            document.getElementById('wizard-stand-seleccionado-badge').className = "badge bg-info text-dark ms-2";
+            document.getElementById('wizard-stand-seleccionado-badge').innerText = `Stand ${standNum} seleccionado`;
+
+            // Ocultar alerta de expirado si existía
+            document.getElementById('alerta-tiempo-expirado').classList.add('d-none');
+            document.getElementById('timer_expirado').value = "0";
+            timerExpirado = false;
+
+            iniciarTemporizador(data.segundos_restantes || 90);
+            renderizarWizardPlanta(wizardPlantaActiva);
+
+        } catch (e) {
+            alert("Error de conexión al reservar el stand: " + e.message);
+        }
+    }
+
+    function iniciarTemporizador(segundos) {
+        clearInterval(timerInterval);
+        tiempoRestante = segundos;
+        
+        const container = document.getElementById('wizard-timer-container');
+        const display = document.getElementById('wizard-timer-display');
+        container.classList.remove('d-none');
+        container.classList.add('d-flex');
+
+        actualizarDisplayTimer();
+
+        timerInterval = setInterval(() => {
+            tiempoRestante--;
+            actualizarDisplayTimer();
+
+            if (tiempoRestante <= 0) {
+                clearInterval(timerInterval);
+                manejarExpiracionTimer();
+            }
+        }, 1000);
+    }
+
+    function actualizarDisplayTimer() {
+        const display = document.getElementById('wizard-timer-display');
+        const min = Math.floor(Math.max(0, tiempoRestante) / 60);
+        const sec = Math.max(0, tiempoRestante) % 60;
+        display.innerText = `${min < 10 ? '0' : ''}${min}:${sec < 10 ? '0' : ''}${sec}`;
+        if (tiempoRestante <= 15) {
+            display.className = "badge bg-danger text-white px-3 py-2 fw-bold font-monospace fs-6 animate__animated animate__pulse animate__infinite";
+        } else {
+            display.className = "badge bg-warning text-dark px-3 py-2 fw-bold font-monospace fs-6";
+        }
+    }
+
+    function manejarExpiracionTimer() {
+        timerExpirado = true;
+        document.getElementById('timer_expirado').value = "1";
+        
+        // Liberar stand en backend
+        if (standSeleccionadoId) {
+            liberarStandEnBackend(standSeleccionadoId);
+        }
+        limpiarSeleccionStand();
+
+        // Mostrar notificación amigable
+        const alerta = document.getElementById('alerta-tiempo-expirado');
+        alerta.classList.remove('d-none');
+
+        // Cambiar automáticamente el modo a asignación automática
+        seleccionarOpcionAsignacion('automatico');
+        renderizarWizardPlanta(wizardPlantaActiva);
+    }
+
+    function limpiarSeleccionStand() {
+        standSeleccionadoId = null;
+        document.getElementById('stand_seleccionado_id').value = "";
+        const badge = document.getElementById('wizard-stand-seleccionado-badge');
+        badge.className = "badge bg-secondary ms-2";
+        badge.innerText = "Ningún stand seleccionado";
+        clearInterval(timerInterval);
+        document.getElementById('wizard-timer-container').classList.add('d-none');
+        document.getElementById('wizard-timer-container').classList.remove('d-flex');
+    }
+
+    async function liberarStandEnBackend(standId) {
+        try {
+            const csrftoken = getCookie('csrftoken');
+            await fetch(`/api/stands/${standId}/liberar/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
+                }
+            });
+        } catch (e) {
+            // Silencioso
+        }
     }
 
     // Agregar filas dinámicas para compañeros de equipo adicionales en el Paso 2

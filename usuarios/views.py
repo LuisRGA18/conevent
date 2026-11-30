@@ -812,7 +812,55 @@ def registrar_proyecto_view(request):
                                 es_lider=False
                             )
 
-                    # 4. Generación automática de QR para evaluación externa
+                    # 4. Asignación de Stand (Manual con temporizador o Automática por fallback/elección)
+                    from espacios.services import asignar_stand_a_proyecto, get_stand_lock, liberar_stand
+                    modo_asignacion = request.POST.get('modo_asignacion_stand', 'manual')
+                    stand_seleccionado_id = request.POST.get('stand_seleccionado_id')
+                    timer_expirado = request.POST.get('timer_expirado') == '1'
+
+                    if not request.session.session_key:
+                        request.session.save()
+                    session_key = request.session.session_key
+                    user_id = request.user.id
+
+                    asignado_ok = False
+                    msg_asignacion = ""
+
+                    if modo_asignacion == 'manual' and stand_seleccionado_id and not timer_expirado:
+                        try:
+                            s_id = int(stand_seleccionado_id)
+                            asignado_ok, msg_asignacion = asignar_stand_a_proyecto(
+                                nuevo_proyecto,
+                                stand_id=s_id,
+                                session_key=session_key,
+                                user_id=user_id
+                            )
+                        except (ValueError, TypeError):
+                            asignado_ok = False
+
+                    if not asignado_ok:
+                        # Fallback a automático (ya sea porque eligió automático, expiró el temporizador, o el stand ya no estaba disponible)
+                        if stand_seleccionado_id:
+                            liberar_stand(stand_seleccionado_id, session_key=session_key, user_id=user_id, force=True)
+
+                        asignado_ok, msg_asignacion = asignar_stand_a_proyecto(
+                            nuevo_proyecto,
+                            stand_id=None,
+                            session_key=session_key,
+                            user_id=user_id
+                        )
+                        if timer_expirado:
+                            messages.warning(
+                                request,
+                                "El tiempo de selección expiró (1:30 min). Tu proyecto se ha guardado exitosamente y el lugar se asignó mediante la distribución automática del sistema."
+                            )
+                        elif modo_asignacion == 'automatico':
+                            messages.info(
+                                request,
+                                f"Lugar asignado automáticamente: {msg_asignacion}"
+                            )
+
+                    # 5. Generación automática de QR para evaluación externa
                     base_url = request.build_absolute_uri('/')
                     generar_qr_externo_proyecto(nuevo_proyecto, base_url)
 

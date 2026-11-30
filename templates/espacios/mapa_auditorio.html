@@ -340,15 +340,20 @@ document.addEventListener("DOMContentLoaded", function () {
       const key = (proy.carrera_clave || "").toUpperCase();
       careerKey = careerColors[key] ? key : 'IDGS';
       colorObj = careerColors[careerKey];
+    } else if (s.bloqueado) {
+      careerKey = "locked";
+      colorObj = { fill: '#FEF3C7', stroke: '#D97706', text: '#92400E', label: 'Reservado temporalmente' };
     }
 
-    const tooltipText = `Stand ${s.numero} (${s.zona ? 'Zona ' + s.zona : 'General'}) - ${careerKey === 'free' ? 'Libre' : (proy.titulo || careerKey)}`;
+    const tooltipText = s.bloqueado && !proy 
+      ? `Stand ${s.numero} - Reservado temporalmente (${s.segundos_restantes || 0}s restantes)`
+      : `Stand ${s.numero} (${s.zona ? 'Zona ' + s.zona : 'General'}) - ${careerKey === 'free' ? 'Libre' : (proy ? (proy.titulo || careerKey) : 'Reservado')}`;
 
     return `
       <g class="stand-node" id="node-${s.id}" data-id="${s.id}" data-carrera="${careerKey}">
         <title>${tooltipText}</title>
         <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="4" 
-              fill="${colorObj.fill}" fill-opacity="0.95" stroke="${colorObj.stroke}" stroke-width="1.5" />
+              fill="${colorObj.fill}" fill-opacity="0.95" stroke="${colorObj.stroke}" stroke-width="${s.bloqueado ? '2' : '1.5'}" />
         <text x="${x + width/2}" y="${y + height/2 + 4}" 
               fill="${colorObj.text}" font-size="10" font-weight="bold" text-anchor="middle">${s.numero}</text>
       </g>
@@ -751,6 +756,10 @@ document.addEventListener("DOMContentLoaded", function () {
       
       detLider.innerText = proy.lider_nombre || "Líder registrado";
       detEvaluador.innerText = proy.evaluador_nombre || "No asignado aún";
+    } else if (stand.bloqueado) {
+      projectDetails.classList.add("d-none");
+      noProjectMsg.classList.remove("d-none");
+      detStatusBadge.innerHTML = `<span class="badge bg-warning text-dark"><i class="fas fa-clock me-1"></i>Reservado temporalmente (${stand.segundos_restantes || 0}s)</span>`;
     } else {
       projectDetails.classList.add("d-none");
       noProjectMsg.classList.remove("d-none");

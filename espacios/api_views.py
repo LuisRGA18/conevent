@@ -109,6 +109,22 @@ class StandViewSet(viewsets.ModelViewSet):
                         'evaluador_nombre': eval_str,
                         'evaluadores': evaluadores_list,
                     }
+
+                # Verificación de bloqueo temporal (90s)
+                from espacios.services import get_stand_lock
+                lock = get_stand_lock(stand.pk)
+                bloqueado = False
+                bloqueado_por_mi = False
+                segundos_restantes = 0
+                if lock:
+                    bloqueado = True
+                    import time
+                    segundos_restantes = max(0, int(lock.get('expira_en', 0) - time.time()))
+                    session_key = request.session.session_key or ""
+                    user_id = request.user.id if request.user.is_authenticated else None
+                    if (session_key and lock.get('session_key') == session_key) or (user_id and lock.get('user_id') == user_id):
+                        bloqueado_por_mi = True
+
                 stands_data.append({
                     'id': stand.pk,
                     'numero': stand.numero,
@@ -117,6 +133,9 @@ class StandViewSet(viewsets.ModelViewSet):
                     'pos_col': stand.pos_col,
                     'proyecto': proy_data,
                     'proyecto_asignado': proy_data,
+                    'bloqueado': bloqueado,
+                    'bloqueado_por_mi': bloqueado_por_mi,
+                    'segundos_restantes': segundos_restantes,
                 })
             resultado.append({
                 'recinto_id': recinto.pk,
@@ -131,6 +150,42 @@ class StandViewSet(viewsets.ModelViewSet):
             })
         
         return Response(resultado)
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def bloquear(self, request, pk=None):
+        """
+        Bloquea temporalmente el stand para la sesión/usuario actual durante 90 segundos.
+        """
+        from espacios.services import bloquear_stand
+        if not request.session.session_key:
+            request.session.save()
+        session_key = request.session.session_key
+        user_id = request.user.id if request.user.is_authenticated else None
+
+        ok, resultado = bloquear_stand(pk, session_key=session_key, user_id=user_id)
+        if not ok:
+            return Response({'exito': False, 'mensaje': resultado}, status=400)
+
+        import time
+        segundos = max(0, int(resultado.get('expira_en', 0) - time.time()))
+        return Response({
+            'exito': True,
+            'mensaje': 'Stand bloqueado temporalmente por 90 segundos.',
+            'stand_id': int(pk),
+            'expira_en': resultado.get('expira_en'),
+            'segundos_restantes': segundos,
+        })
+
+    @action(detail=True, methods=['post'], permission_classes=[permissions.IsAuthenticated])
+    def liberar(self, request, pk=None):
+        """
+        Libera el bloqueo temporal de un stand.
+        """
+        from espacios.services import liberar_stand
+        session_key = request.session.session_key
+        user_id = request.user.id if request.user.is_authenticated else None
+        liberar_stand(pk, session_key=session_key, user_id=user_id, force=(request.user.rol == 'ADMIN'))
+        return Response({'exito': True, 'mensaje': 'Stand liberado con éxito.'})
 
 class AsignacionStandViewSet(viewsets.ModelViewSet):
     queryset = AsignacionStand.objects.all()
