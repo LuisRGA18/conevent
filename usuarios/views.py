@@ -1363,45 +1363,93 @@ def evaluar_externo_view(request, proyecto_id):
     error_msg = None
     exito = False
 
+    # Consultar los criterios de evaluación activos para el evento del proyecto
+    criterios = CriterioEvaluacion.objects.filter(evento=proyecto.evento, activo=True).order_by('id')
+    if not criterios.exists():
+        criterios = CriterioEvaluacion.objects.filter(activo=True).order_by('id')
+
     if request.method == 'POST':
         nombre_visitante = request.POST.get('nombre_visitante', '').strip()
         empresa_procedencia = request.POST.get('empresa_procedencia', '').strip()
         correo_contacto = request.POST.get('correo_contacto', '').strip().lower()
         telefono_contacto = request.POST.get('telefono_contacto', '').strip()
-        calificacion = request.POST.get('calificacion', '').strip()
         comentario = request.POST.get('comentario', '').strip()
         codigo_acceso = request.POST.get('codigo_acceso', '').strip()
 
         codigo_correcto = config('CODIGO_EVALUACION_EXTERNA', default='1407')
-        if not nombre_visitante or not empresa_procedencia or not correo_contacto or not calificacion or not codigo_acceso:
+        if not nombre_visitante or not empresa_procedencia or not correo_contacto or not codigo_acceso:
             error_msg = "Por favor, completa todos los campos obligatorios."
         elif codigo_acceso != codigo_correcto:
             error_msg = "Código de acceso incorrecto. Solicita el código correcto en el stand del proyecto."
-        elif calificacion not in ['AU', 'DE', 'SA', 'NA']:
-            error_msg = "Opción de calificación no válida."
         elif EvaluacionExterna.objects.filter(proyecto=proyecto, correo_contacto=correo_contacto).exists():
             error_msg = "Este correo electrónico ya ha registrado una evaluación para este proyecto."
         else:
-            EvaluacionExterna.objects.create(
-                proyecto=proyecto,
-                nombre_visitante=nombre_visitante,
-                empresa_procedencia=empresa_procedencia,
-                correo_contacto=correo_contacto,
-                telefono_contacto=telefono_contacto,
-                calificacion=calificacion,
-                comentario=comentario,
-                codigo_acceso_usado=codigo_acceso
-            )
-            LogActividad.objects.create(
-                usuario=None,
-                tipo='evaluacion_externa',
-                descripcion=f"Evaluación externa registrada por '{nombre_visitante}' ({empresa_procedencia}) para proyecto '{proyecto.titulo}' con calificación: {calificacion}",
-                ip=get_client_ip(request)
-            )
-            exito = True
+            # Procesar criterios dinámicos si existen
+            mapa_valores = {
+                'AU': Decimal('10'),
+                'DE': Decimal('9'),
+                'SA': Decimal('8'),
+                'NA': Decimal('6')
+            }
+
+            calificacion_final_externa = None
+            if criterios.exists():
+                suma_ponderada = Decimal('0')
+                peso_total = Decimal('0')
+                faltan_criterios = False
+
+                for c in criterios:
+                    val_crit = request.POST.get(f'criterio_{c.id}', '').strip()
+                    if not val_crit or val_crit not in mapa_valores:
+                        faltan_criterios = True
+                        break
+                    peso = Decimal(str(c.peso)) if c.peso else Decimal('1')
+                    suma_ponderada += mapa_valores[val_crit] * peso
+                    peso_total += peso
+
+                if faltan_criterios:
+                    error_msg = "Por favor, evalúa todos los criterios de la rúbrica."
+                elif peso_total > Decimal('0'):
+                    promedio_ponderado = suma_ponderada / peso_total
+                    # Determinar escala cualitativa equivalente
+                    if promedio_ponderado >= Decimal('9.5'):
+                        calificacion_final_externa = 'AU'
+                    elif promedio_ponderado >= Decimal('8.5'):
+                        calificacion_final_externa = 'DE'
+                    elif promedio_ponderado >= Decimal('7.5'):
+                        calificacion_final_externa = 'SA'
+                    else:
+                        calificacion_final_externa = 'NA'
+            else:
+                # Fallback selector directo si no hay criterios parametrizados
+                calificacion_directa = request.POST.get('calificacion', '').strip()
+                if calificacion_directa in ['AU', 'DE', 'SA', 'NA']:
+                    calificacion_final_externa = calificacion_directa
+                else:
+                    error_msg = "Por favor, selecciona una calificación para el proyecto."
+
+            if not error_msg and calificacion_final_externa:
+                EvaluacionExterna.objects.create(
+                    proyecto=proyecto,
+                    nombre_visitante=nombre_visitante,
+                    empresa_procedencia=empresa_procedencia,
+                    correo_contacto=correo_contacto,
+                    telefono_contacto=telefono_contacto,
+                    calificacion=calificacion_final_externa,
+                    comentario=comentario,
+                    codigo_acceso_usado=codigo_acceso
+                )
+                LogActividad.objects.create(
+                    usuario=None,
+                    tipo='evaluacion_externa',
+                    descripcion=f"Evaluación externa registrada por '{nombre_visitante}' ({empresa_procedencia}) para proyecto '{proyecto.titulo}' con resultado: {calificacion_final_externa}",
+                    ip=get_client_ip(request)
+                )
+                exito = True
 
     return render(request, 'usuarios/evaluar_externo.html', {
         'proyecto': proyecto,
+        'criterios': criterios,
         'error_msg': error_msg,
         'exito': exito,
     })
