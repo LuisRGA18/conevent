@@ -259,4 +259,25 @@
   .transition-row { transition: all 0.2s ease-in-out; }
   .transition-row:hover { border-color: rgba(50, 140, 193, 0.4) !important; }
 </style>
+
+<script>
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    if (!cookieValue && name === 'csrftoken') {
+      const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+      if (csrfInput) cookieValue = csrfInput.value;
+    }
+    return cookieValue;
+  }
+</script>
 {% endblock %}

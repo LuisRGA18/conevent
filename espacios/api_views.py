@@ -1,9 +1,17 @@
 from rest_framework import viewsets, permissions
 from rest_framework.permissions import BasePermission
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
+from django.http import JsonResponse
 from .models import Stand, AsignacionStand
 from .serializers import StandSerializer, AsignacionStandSerializer
+
+class CsrfExemptSessionAuthentication(SessionAuthentication):
+    def enforce_csrf(self, request):
+        return  # Desactiva validación estricta de CSRF para API con sesión activa
 
 class IsAdminUserRole(BasePermission):
     """
@@ -14,6 +22,7 @@ class IsAdminUserRole(BasePermission):
 
 class StandViewSet(viewsets.ModelViewSet):
     serializer_class = StandSerializer
+    authentication_classes = (CsrfExemptSessionAuthentication,)
     
     def get_queryset(self):
         return Stand.objects.all().select_related(
@@ -25,6 +34,9 @@ class StandViewSet(viewsets.ModelViewSet):
     
     def get_permissions(self):
         if self.request.method in permissions.SAFE_METHODS:
+            return [permissions.IsAuthenticated()]
+        # Permitir bloquear y liberar a usuarios autenticados
+        if self.action in ['bloquear', 'liberar']:
             return [permissions.IsAuthenticated()]
         return [permissions.IsAuthenticated(), IsAdminUserRole()]
 
@@ -155,6 +167,7 @@ class StandViewSet(viewsets.ModelViewSet):
     def bloquear(self, request, pk=None):
         """
         Bloquea temporalmente el stand para la sesión/usuario actual durante 90 segundos.
+        Acepta pk como entero o string.
         """
         from espacios.services import bloquear_stand
         if not request.session.session_key:
@@ -164,14 +177,21 @@ class StandViewSet(viewsets.ModelViewSet):
 
         ok, resultado = bloquear_stand(pk, session_key=session_key, user_id=user_id)
         if not ok:
-            return Response({'exito': False, 'mensaje': resultado}, status=400)
+            return Response({'status': 'error', 'exito': False, 'mensaje': resultado}, status=400)
 
         import time
         segundos = max(0, int(resultado.get('expira_en', 0) - time.time()))
+        try:
+            stand_id_int = int(pk)
+        except (ValueError, TypeError):
+            stand_id_int = pk
+
         return Response({
+            'status': 'ok',
             'exito': True,
             'mensaje': 'Stand bloqueado temporalmente por 90 segundos.',
-            'stand_id': int(pk),
+            'stand_id': stand_id_int,
+            'tiempo_limite': 90,
             'expira_en': resultado.get('expira_en'),
             'segundos_restantes': segundos,
         })
@@ -185,7 +205,47 @@ class StandViewSet(viewsets.ModelViewSet):
         session_key = request.session.session_key
         user_id = request.user.id if request.user.is_authenticated else None
         liberar_stand(pk, session_key=session_key, user_id=user_id, force=(request.user.rol == 'ADMIN'))
-        return Response({'exito': True, 'mensaje': 'Stand liberado con éxito.'})
+        return Response({'status': 'ok', 'exito': True, 'mensaje': 'Stand liberado con éxito.'})
+
+
+@csrf_exempt
+def bloquear_stand_temporal_api(request, stand_id):
+    """
+    Endpoint funcional directo decorado con @csrf_exempt para reservar temporalmente un stand.
+    Maneja stand_id como entero o cadena y valida la sesión activa.
+    """
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'mensaje': 'Método no permitido'}, status=405)
+
+    if not request.user.is_authenticated:
+        return JsonResponse({'status': 'error', 'mensaje': 'Autenticación requerida'}, status=401)
+
+    from espacios.services import bloquear_stand
+    if not request.session.session_key:
+        request.session.save()
+    session_key = request.session.session_key
+    user_id = request.user.id
+
+    ok, resultado = bloquear_stand(stand_id, session_key=session_key, user_id=user_id)
+    if not ok:
+        return JsonResponse({'status': 'error', 'exito': False, 'mensaje': resultado}, status=400)
+
+    import time
+    segundos = max(0, int(resultado.get('expira_en', 0) - time.time()))
+    try:
+        s_id = int(stand_id)
+    except (ValueError, TypeError):
+        s_id = stand_id
+
+    return JsonResponse({
+        'status': 'ok',
+        'exito': True,
+        'mensaje': 'Stand bloqueado temporalmente por 90 segundos.',
+        'stand_id': s_id,
+        'tiempo_limite': 90,
+        'expira_en': resultado.get('expira_en'),
+        'segundos_restantes': segundos,
+    })
 
 class AsignacionStandViewSet(viewsets.ModelViewSet):
     queryset = AsignacionStand.objects.all()

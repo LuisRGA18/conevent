@@ -29,7 +29,12 @@ def bloquear_stand(stand_id, session_key, user_id=None):
     Retorna (False, "motivo") si no está disponible.
     """
     try:
-        stand = Stand.objects.get(pk=stand_id, esta_activo=True)
+        stand_pk = int(str(stand_id).strip())
+    except (ValueError, TypeError):
+        return False, "Identificador de stand inválido."
+
+    try:
+        stand = Stand.objects.get(pk=stand_pk, esta_activo=True)
     except Stand.DoesNotExist:
         return False, "El stand no existe o está inactivo."
 
@@ -37,7 +42,7 @@ def bloquear_stand(stand_id, session_key, user_id=None):
     if AsignacionStand.objects.filter(stand=stand, activa=True).exists():
         return False, "El stand ya se encuentra ocupado por otro proyecto."
 
-    lock_existente = get_stand_lock(stand_id)
+    lock_existente = get_stand_lock(stand_pk)
     ahora = time.time()
     
     # Si ya está bloqueado por otra sesión
@@ -49,17 +54,17 @@ def bloquear_stand(stand_id, session_key, user_id=None):
             return False, f"El stand está temporalmente reservado por otro usuario ({tiempo_restante}s restantes)."
 
     # Liberar cualquier otro stand que tuviera previamente bloqueado esta sesión
-    liberar_bloqueo_de_sesion(session_key, except_stand_id=stand_id)
+    liberar_bloqueo_de_sesion(session_key, except_stand_id=stand_pk)
 
     expira_en = ahora + LOCK_DURATION_SECONDS
     lock_data = {
-        'stand_id': stand_id,
+        'stand_id': stand_pk,
         'session_key': session_key,
         'user_id': user_id,
         'expira_en': expira_en,
         'bloqueado_hasta': expira_en,
     }
-    key = f"{CACHE_LOCK_PREFIX}{stand_id}"
+    key = f"{CACHE_LOCK_PREFIX}{stand_pk}"
     cache.set(key, lock_data, timeout=LOCK_DURATION_SECONDS)
     return True, lock_data
 

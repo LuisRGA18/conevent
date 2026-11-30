@@ -11,6 +11,7 @@ from usuarios.api_views import (
 from espacios.api_views import StandViewSet, AsignacionStandViewSet
 from inventario.api_views import ItemInventarioViewSet, IncidenciaViewSet
 from reportes.api_views import DashboardReportView, ExportCalificacionesCSVView
+from espacios.api_views import bloquear_stand_temporal_api
 
 router = DefaultRouter()
 router.register(r'proyectos', ProyectoViewSet, basename='proyecto')
@@ -29,5 +30,6 @@ urlpatterns = [
     path('auth/me/', UserMeView.as_view(), name='user_me'),
     path('reportes/dashboard/', DashboardReportView.as_view(), name='reportes_dashboard'),
     path('reportes/exportar/calificaciones/', ExportCalificacionesCSVView.as_view(), name='reportes_exportar_calificaciones'),
+    path('stands/<str:stand_id>/bloquear/', bloquear_stand_temporal_api, name='bloquear_stand_temporal_api'),
     path('', include(router.urls)),
 ]

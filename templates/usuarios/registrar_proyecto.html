@@ -649,6 +649,10 @@
                 }
             }
         }
+        if (!cookieValue && name === 'csrftoken') {
+            const csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
+            if (csrfInput) cookieValue = csrfInput.value;
+        }
         return cookieValue;
     }
 
@@ -803,7 +807,7 @@
 
         // Intentar bloquear en el backend (90 segundos)
         try {
-            const csrftoken = getCookie('csrftoken');
+            const csrftoken = getCookie('csrftoken') || '';
             const resp = await fetch(`/api/stands/${standId}/bloquear/`, {
                 method: 'POST',
                 headers: {
@@ -812,13 +816,13 @@
                 }
             });
             const data = await resp.json();
-            if (!resp.ok || !data.exito) {
+            if (!resp.ok || (data.status !== 'ok' && !data.exito)) {
                 alert(data.mensaje || "No se pudo reservar el stand.");
                 cargarWizardMapa();
                 return;
             }
 
-            // Éxito: asignar stand a inputs y UI
+            // Éxito: asignar stand a inputs y UI cuando la API responde status: 'ok'
             standSeleccionadoId = standId;
             document.getElementById('stand_seleccionado_id').value = standId;
             document.getElementById('wizard-stand-seleccionado-badge').className = "badge bg-info text-dark ms-2";
@@ -829,7 +833,9 @@
             document.getElementById('timer_expirado').value = "0";
             timerExpirado = false;
 
-            iniciarTemporizador(data.segundos_restantes || 90);
+            // Iniciar el temporizador visual de 1:30 minutos (tiempo_limite: 90s)
+            const tiempoLimite = data.segundos_restantes || data.tiempo_limite || 90;
+            iniciarTemporizador(tiempoLimite);
             renderizarWizardPlanta(wizardPlantaActiva);
 
         } catch (e) {
