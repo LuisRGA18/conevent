@@ -3,7 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.management import call_command
 from django.http import HttpResponse
-from .models import Stand
+from .models import Stand, AsignacionStand
 
 @login_required(login_url='/auth/login/')
 def mapa_auditorio_view(request):

@@ -1753,3 +1753,54 @@ def contacto_view(request):
                 return JsonResponse({'ok': False, 'error': 'Error al enviar'})
         return JsonResponse({'ok': False, 'error': 'Campos incompletos'})
     return JsonResponse({'ok': False, 'error': 'Método no permitido'})
+
+
+@login_required(login_url='login')
+def lista_equipos_admin_view(request):
+    """Vista detallada de todos los equipos/proyectos registrados en el evento activo para el Administrador."""
+    if request.user.rol != 'ADMIN' and not request.user.is_staff:
+        messages.error(request, "Acceso denegado. Solo administradores.")
+        return redirect('index')
+
+    evento = get_evento_activo(request)
+    if not evento:
+        return redirect('eventos_portal')
+
+    q = request.GET.get('q', '').strip()
+    carrera_id = request.GET.get('carrera', '').strip()
+    grupo_filtro = request.GET.get('grupo', '').strip()
+
+    proyectos = Proyecto.objects.filter(evento=evento).select_related(
+        'carrera', 'creado_por'
+    ).prefetch_related(
+        'miembros', 'evaluadores', 'evaluaciones', 'asignaciones_stands__stand'
+    ).annotate(
+        num_externas=Count('evaluaciones_externas', distinct=True),
+        promedio_externa=Avg('evaluaciones_externas__puntaje')
+    ).order_by('carrera__clave', 'grupo', 'titulo')
+
+    if q:
+        proyectos = proyectos.filter(
+            Q(titulo__icontains=q) |
+            Q(codigo__icontains=q) |
+            Q(grupo__icontains=q) |
+            Q(miembros__nombre_completo__icontains=q) |
+            Q(miembros__matricula__icontains=q)
+        ).distinct()
+
+    if carrera_id:
+        proyectos = proyectos.filter(carrera_id=carrera_id)
+
+    if grupo_filtro:
+        proyectos = proyectos.filter(grupo__icontains=grupo_filtro)
+
+    carreras = Carrera.objects.all().order_by('nombre')
+
+    return render(request, 'usuarios/equipos_registrados.html', {
+        'evento_activo': evento,
+        'proyectos': proyectos,
+        'carreras': carreras,
+        'q': q,
+        'carrera_id': carrera_id,
+        'grupo_filtro': grupo_filtro,
+    })

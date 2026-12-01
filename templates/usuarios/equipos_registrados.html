@@ -1,0 +1,180 @@
+{% extends "seguridad/index.html" %}
+{% block content %}
+<div class="container-fluid py-4" style="color: #FFFFFF;">
+
+  <!-- Encabezado -->
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div>
+      <h4 class="fw-bold mb-1" style="color: #FFFFFF;">
+        <i class="fas fa-users-cog text-info me-2"></i>Equipos y Proyectos Registrados
+      </h4>
+      <small style="color: #CBD5E1;">
+        Listado detallado de proyectos en <strong>{{ evento_activo.nombre }}</strong> ({{ proyectos|length }} equipo{{ proyectos|length|pluralize }})
+      </small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'panel_admin' %}" class="btn btn-outline-light btn-sm">
+        <i class="fas fa-arrow-left me-1"></i> Volver al Panel Admin
+      </a>
+      <a href="{% url 'espacios:gestionar_stands' %}" class="btn btn-outline-info btn-sm">
+        <i class="fas fa-map-marker-alt me-1"></i> Gestionar Stands
+      </a>
+    </div>
+  </div>
+
+  <!-- Buscador y Filtros -->
+  <div class="card bg-dark border-secondary mb-4 shadow-sm">
+    <div class="card-body py-3">
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label small mb-1" style="color: #E0E6ED;">Buscar equipo / integrante</label>
+          <input type="text" name="q" value="{{ q }}" class="form-control bg-dark text-white border-secondary"
+                 placeholder="Título, código, nombre o matrícula...">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small mb-1" style="color: #E0E6ED;">Carrera</label>
+          <select name="carrera" class="form-select bg-dark text-white border-secondary">
+            <option value="">Todas las carreras</option>
+            {% for c in carreras %}
+              <option value="{{ c.pk }}" {% if carrera_id == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-1" style="color: #E0E6ED;">Grupo</label>
+          <input type="text" name="grupo" value="{{ grupo_filtro }}" class="form-control bg-dark text-white border-secondary"
+                 placeholder="Ej. IRIC08">
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-info text-dark fw-semibold w-100">
+            <i class="fas fa-search me-1"></i> Filtrar
+          </button>
+          {% if q or carrera_id or grupo_filtro %}
+          <a href="{% url 'equipos_registrados' %}" class="btn btn-outline-danger" title="Limpiar filtros">
+            <i class="fas fa-times"></i>
+          </a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tabla de Equipos -->
+  <div class="card bg-dark border-secondary shadow-lg">
+    <div class="table-responsive">
+      <table class="table table-dark table-hover align-middle mb-0" style="color: #FFFFFF;">
+        <thead class="border-secondary" style="background-color: rgba(0, 0, 0, 0.35); color: #E0E6ED;">
+          <tr class="small text-uppercase">
+            <th class="ps-3">Código / Proyecto</th>
+            <th>Carrera y Grupo</th>
+            <th>Integrantes</th>
+            <th class="text-center">Stand / Mesa</th>
+            <th class="text-center">Eval. Docente</th>
+            <th class="text-center">Eval. Externa</th>
+            <th class="text-center pe-3">Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="border-secondary">
+          {% for proyecto in proyectos %}
+          <tr>
+            <td class="ps-3">
+              <div class="d-flex align-items-center gap-2">
+                {% if proyecto.logo %}
+                  <img src="{{ proyecto.logo.url }}" alt="Logo {{ proyecto.titulo }}"
+                       style="height:40px; width:40px; border-radius:6px; object-fit:contain; background:#0b0f19; border:1px solid #334155;"
+                       onerror="this.style.display='none'">
+                {% endif %}
+                <div>
+                  <span class="badge bg-secondary mb-1">{{ proyecto.codigo }}</span>
+                  <div class="fw-bold" style="color: #FFFFFF;">{{ proyecto.titulo }}</div>
+                  <small style="color: #94A3B8;">{{ proyecto.get_categoria_display }}</small>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div style="color: #E0E6ED;" class="fw-medium">{{ proyecto.carrera.nombre|default:"Sin Carrera" }}</div>
+              <span class="badge bg-dark border border-info text-info mt-1">
+                Grupo: {{ proyecto.grupo|default:"S/G" }}
+              </span>
+            </td>
+            <td>
+              <ul class="list-unstyled mb-0 small" style="color: #E0E6ED;">
+                {% for miembro in proyecto.miembros.all %}
+                  <li class="mb-1">
+                    <i class="fas fa-user-circle text-info me-1"></i>
+                    <span class="fw-semibold" style="color: #FFFFFF;">{{ miembro.nombre_completo }}</span>
+                    {% if miembro.matricula %}
+                      <span style="color: #94A3B8;">({{ miembro.matricula }})</span>
+                    {% endif %}
+                    {% if miembro.es_lider %}
+                      <span class="badge bg-info text-dark ms-1" style="font-size: 0.65rem;">Líder</span>
+                    {% endif %}
+                  </li>
+                {% empty %}
+                  <li style="color: #94A3B8;">Sin integrantes registrados</li>
+                {% endfor %}
+              </ul>
+            </td>
+            <td class="text-center">
+              {% with asignaciones=proyecto.asignaciones_stands.all %}
+                {% if asignaciones %}
+                  {% for asig in asignaciones %}
+                    {% if asig.activa and asig.stand %}
+                      <span class="badge bg-success text-white mb-1 d-block mx-auto" style="max-width: 170px;">
+                        <i class="fas fa-map-marker-alt me-1"></i>{{ asig.stand.numero }} ({{ asig.stand.get_zona_display }})
+                      </span>
+                    {% endif %}
+                  {% endfor %}
+                {% else %}
+                  <span class="badge bg-warning text-dark"><i class="fas fa-clock me-1"></i>Sin asignar</span>
+                {% endif %}
+              {% endwith %}
+            </td>
+            <td class="text-center">
+              {% if proyecto.calificacion_final %}
+                <span class="fw-bold text-success fs-6">{{ proyecto.calificacion_final }}</span>
+                <small class="d-block" style="color: #94A3B8;">({{ proyecto.evaluaciones.count }} eval.)</small>
+              {% else %}
+                <span style="color: #94A3B8;">Pendiente</span>
+              {% endif %}
+            </td>
+            <td class="text-center">
+              {% if proyecto.num_externas %}
+                <span class="badge bg-info text-dark">{{ proyecto.num_externas }}</span>
+                <span class="fw-bold ms-1" style="color: #FFFFFF;">{{ proyecto.promedio_externa|floatformat:2 }}</span>
+              {% else %}
+                <span style="color: #94A3B8;">—</span>
+              {% endif %}
+            </td>
+            <td class="text-center pe-3">
+              <div class="d-flex justify-content-center gap-1 flex-wrap">
+                <a href="{% url 'editar_proyecto' proyecto.pk %}" class="btn btn-sm btn-outline-warning" title="Editar Proyecto">
+                  <i class="fas fa-edit"></i>
+                </a>
+                <a href="{% url 'qr_externo' proyecto.pk %}" class="btn btn-sm btn-outline-info" title="Ver QR Evaluación Externa" target="_blank">
+                  <i class="fas fa-qrcode"></i>
+                </a>
+                <form action="{% url 'eliminar_proyecto_admin' proyecto.pk %}" method="post" class="d-inline"
+                      onsubmit="return confirm('¿Eliminar permanentemente el proyecto {{ proyecto.titulo }}?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar Proyecto">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="text-center py-5" style="color: #CBD5E1;">
+              <i class="fas fa-folder-open fs-2 d-block mb-2 text-info"></i>
+              No se encontraron equipos registrados con los filtros actuales.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

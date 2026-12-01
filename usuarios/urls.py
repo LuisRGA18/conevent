@@ -32,6 +32,7 @@ urlpatterns = [
 
     # ── Administrador ──────────────────────────
     path('panel-admin/', views.panel_admin_view, name='panel_admin'),
+    path('equipos-registrados/', views.lista_equipos_admin_view, name='equipos_registrados'),
     path('panel-admin/criterios/', views.gestionar_criterios_view, name='gestionar_criterios'),
     path('panel-admin/estatus/<int:pk>/', views.cambiar_estatus_proyecto_view, name='cambiar_estatus_proyecto'),
     path('panel-admin/asignar/<int:pk>/', views.asignar_evaluador_view, name='asignar_evaluador'),
