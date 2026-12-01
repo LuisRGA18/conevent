@@ -1770,17 +1770,14 @@ def lista_equipos_admin_view(request):
     carrera_id = request.GET.get('carrera', '').strip()
     grupo_filtro = request.GET.get('grupo', '').strip()
 
-    proyectos = Proyecto.objects.filter(evento=evento).select_related(
+    proyectos_qs = Proyecto.objects.filter(evento=evento).select_related(
         'carrera', 'creado_por'
     ).prefetch_related(
-        'miembros', 'evaluadores', 'evaluaciones', 'asignaciones_stands__stand'
-    ).annotate(
-        num_externas=Count('evaluaciones_externas', distinct=True),
-        promedio_externa=Avg('evaluaciones_externas__puntaje')
+        'miembros', 'evaluadores', 'evaluaciones', 'evaluaciones_externas', 'asignaciones_stands__stand'
     ).order_by('carrera__clave', 'grupo', 'titulo')
 
     if q:
-        proyectos = proyectos.filter(
+        proyectos_qs = proyectos_qs.filter(
             Q(titulo__icontains=q) |
             Q(codigo__icontains=q) |
             Q(grupo__icontains=q) |
@@ -1789,10 +1786,34 @@ def lista_equipos_admin_view(request):
         ).distinct()
 
     if carrera_id:
-        proyectos = proyectos.filter(carrera_id=carrera_id)
+        proyectos_qs = proyectos_qs.filter(carrera_id=carrera_id)
 
     if grupo_filtro:
-        proyectos = proyectos.filter(grupo__icontains=grupo_filtro)
+        proyectos_qs = proyectos_qs.filter(grupo__icontains=grupo_filtro)
+
+    mapa_cualitativo = {'AU': 10.0, 'DE': 9.0, 'SA': 8.0, 'NA': 6.0}
+    proyectos = list(proyectos_qs)
+    for proy in proyectos:
+        evals_ext = list(proy.evaluaciones_externas.all())
+        proy.num_externas = len(evals_ext)
+        valores = []
+        for ev in evals_ext:
+            val = getattr(ev, 'puntaje', None)
+            if val is not None:
+                try:
+                    valores.append(float(val))
+                    continue
+                except (ValueError, TypeError):
+                    pass
+            cal = str(getattr(ev, 'calificacion', '') or '').strip().upper()
+            if cal in mapa_cualitativo:
+                valores.append(mapa_cualitativo[cal])
+            elif cal:
+                try:
+                    valores.append(float(cal))
+                except (ValueError, TypeError):
+                    pass
+        proy.promedio_externa = (sum(valores) / len(valores)) if valores else None
 
     carreras = Carrera.objects.all().order_by('nombre')
 
