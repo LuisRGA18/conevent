@@ -158,6 +158,36 @@ body {
     transform: translateY(-2px);
     box-shadow: 0 4px 10px rgba(0, 210, 255, 0.25);
 }
+
+/* ===== MEJORA GLOBAL DE CONTRASTE EN TEMA OSCURO ===== */
+.bg-dark .text-muted,
+.card.bg-dark .text-muted,
+.table-dark .text-muted,
+.text-muted,
+.form-text,
+.section-subtitle {
+    color: #CBD5E1 !important;
+}
+
+.bg-dark .text-white-50,
+.card.bg-dark .text-white-50,
+.text-white-50 {
+    color: #E2E8F0 !important;
+}
+
+.card.bg-dark label,
+.card.bg-dark .form-label,
+.card.bg-dark .form-check-label,
+.wizard-container label,
+.wizard-container .form-label,
+.wizard-container .form-check-label {
+    color: #FFFFFF !important;
+}
+
+.card.bg-dark p,
+.wizard-container p {
+    color: #E2E8F0;
+}
     color: white;
     padding: 10px;
     margin-bottom: 15px;
