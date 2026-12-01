@@ -239,6 +239,15 @@ class RegistroForm(forms.ModelForm):
         label="Código de acceso docente"
     )
 
+    rol = forms.ChoiceField(
+        choices=[
+            ('ALUMNO', 'Alumno Participante'),
+            ('EVALUADOR', 'Docente Evaluador'),
+        ],
+        widget=forms.Select(attrs={'class': SELECT_CLASS}),
+        label="Tipo de Usuario"
+    )
+
     class Meta:
         model = Usuario
         fields = ['email', 'rol']
@@ -247,10 +256,6 @@ class RegistroForm(forms.ModelForm):
                 'class': INPUT_CLASS,
                 'placeholder': 'tu_correo@uteq.edu.mx'
             }),
-            'rol': forms.Select(
-                choices=[('ALUMNO', 'Alumno / Participante'), ('EVALUADOR', 'Docente Evaluador')],
-                attrs={'class': SELECT_CLASS}
-            ),
         }
 
     def clean_email(self):
