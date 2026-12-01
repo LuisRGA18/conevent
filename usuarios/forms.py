@@ -14,7 +14,7 @@ TEXTAREA_CLASS = 'form-control bg-dark text-white border-secondary'
 class ProyectoForm(forms.ModelForm):
     class Meta:
         model = Proyecto
-        fields = ['titulo', 'descripcion', 'carrera', 'grupo', 'categoria', 'logo', 'mesas_requeridas']
+        fields = ['titulo', 'descripcion', 'carrera', 'grupo', 'categoria', 'logo']
         widgets = {
             'titulo': forms.TextInput(attrs={
                 'class': INPUT_CLASS,
@@ -32,7 +32,6 @@ class ProyectoForm(forms.ModelForm):
             }),
             'categoria': forms.Select(attrs={'class': SELECT_CLASS}),
             'logo': forms.ClearableFileInput(attrs={'class': INPUT_CLASS}),
-            'mesas_requeridas': forms.RadioSelect(attrs={'class': 'mesas-radio-input form-check-input'}),
         }
         labels = {
             'titulo': 'Título del Proyecto',
@@ -41,7 +40,6 @@ class ProyectoForm(forms.ModelForm):
             'grupo': 'Grupo / Paralelo',
             'categoria': 'Categoría',
             'logo': 'Logotipo del Proyecto',
-            'mesas_requeridas': 'Mesas requeridas para exhibición',
         }
 
 
@@ -249,7 +247,10 @@ class RegistroForm(forms.ModelForm):
                 'class': INPUT_CLASS,
                 'placeholder': 'tu_correo@uteq.edu.mx'
             }),
-            'rol': forms.Select(attrs={'class': SELECT_CLASS}),
+            'rol': forms.Select(
+                choices=[('ALUMNO', 'Alumno / Participante'), ('EVALUADOR', 'Docente Evaluador')],
+                attrs={'class': SELECT_CLASS}
+            ),
         }
 
     def clean_email(self):

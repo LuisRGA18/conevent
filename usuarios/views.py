@@ -212,6 +212,10 @@ def registro_view(request):
             user.last_name  = apellidos
             user.email      = form.cleaned_data['email']
 
+            # Sanitización estricta de rol en registro público
+            if user.rol == 'ADMIN' or user.rol not in ('ALUMNO', 'EVALUADOR'):
+                user.rol = 'ALUMNO'
+
             # Extraer matrícula del correo institucional si aplica (ej. 2023123456@uteq.edu.mx)
             matricula_match = re.search(r'\d+', user.email.split('@')[0])
             if matricula_match and not user.matricula_empleado:
@@ -713,7 +717,9 @@ def registrar_proyecto_view(request):
                         f.cleaned_data['es_lider'] = True
 
                 with transaction.atomic():
-                    form.save()
+                    proy_edit = form.save(commit=False)
+                    proy_edit.mesas_requeridas = 1
+                    proy_edit.save()
                     instancias = formset.save(commit=False)
                     for obj in formset.deleted_objects:
                         obj.delete()
@@ -742,7 +748,7 @@ def registrar_proyecto_view(request):
             grupo = request.POST.get('grupo', '').strip().upper()
             categoria = request.POST.get('categoria')
             logo = request.FILES.get('logo')
-            mesas = int(request.POST.get('mesas_requeridas', 1))
+            mesas = 1
 
             if titulo and descripcion and carrera_id and grupo:
                 carrera_obj = Carrera.objects.get(id=carrera_id)

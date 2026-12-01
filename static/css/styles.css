@@ -4,9 +4,9 @@
     --azul-tecnologico: #328cc1;
     --fondo-oscuro: #0A192F;
     --gris-oscuro: #1C2541;
-    --gris-claro: #A8B2D1;
-    --texto-primario: #ffffff;
-    --texto-secundario: #A8B2D1;
+    --gris-claro: #CBD5E1;
+    --texto-primario: #F8FAFC;
+    --texto-secundario: #94A3B8;
 }
 
 /* ===== ESTILOS GENERALES ===== */
@@ -60,18 +60,32 @@ body {
     font-weight: 500;
 }
 
-.input-group input {
+.input-group input,
+.input-group select,
+.input-group textarea {
     width: 100%;
     padding: 12px 15px;
-    border: 1px solid rgba(50, 140, 193, 0.3);
+    border: 1px solid rgba(50, 140, 193, 0.35);
     border-radius: 5px;
-    background-color: rgba(10, 25, 47, 0.7);
-    color: white;
+    background-color: rgba(10, 25, 47, 0.85);
+    color: #F8FAFC;
     font-size: 16px;
     transition: all 0.3s;
 }
 
-.input-group input:focus {
+.input-group select option {
+    background-color: #0F172A;
+    color: #F8FAFC;
+}
+
+.input-group input::placeholder,
+.input-group textarea::placeholder {
+    color: #94A3B8;
+}
+
+.input-group input:focus,
+.input-group select:focus,
+.input-group textarea:focus {
     outline: none;
     border-color: var(--azul-tecnologico);
     box-shadow: 0 0 10px rgba(50, 140, 193, 0.5);

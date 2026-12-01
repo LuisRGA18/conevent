@@ -179,8 +179,6 @@ class Proyecto(models.Model):
 
     MESAS_CHOICES = [
         (1, '1 mesa (estándar)'),
-        (2, '2 mesas (proyecto con equipo grande o prototipo físico)'),
-        (3, '3 mesas (instalación especial — requiere autorización del admin)'),
     ]
     mesas_requeridas = models.PositiveIntegerField(
         choices=MESAS_CHOICES,

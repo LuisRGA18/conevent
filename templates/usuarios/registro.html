@@ -69,8 +69,13 @@
                 <button type="submit" class="btn-login" style="margin-top: 10px;">Crear Cuenta</button>
             </form>
 
-            <div style="margin-top: 20px; font-size: 14px;">
-                <a href="{% url 'login' %}" style="color: var(--azul-tecnologico); text-decoration: none;">¿Ya tienes cuenta? Inicia Sesión</a>
+            <div style="margin-top: 20px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.1);">
+                <a href="{% url 'login' %}" style="color: var(--azul-tecnologico); text-decoration: none; font-weight: 600;">
+                    <i class="fas fa-arrow-left"></i> Regresar al Login
+                </a>
+                <a href="{% url 'landing' %}" style="color: #CBD5E1; text-decoration: none;">
+                    <i class="fas fa-home"></i> Inicio
+                </a>
             </div>
         </div>
     </div>
