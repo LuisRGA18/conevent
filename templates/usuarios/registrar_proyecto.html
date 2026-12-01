@@ -522,12 +522,14 @@
                         <div id="wizard-tabs-plantas" class="d-flex gap-2 flex-wrap"></div>
                     </div>
 
-                    <!-- Contenedor del Mapa SVG -->
-                    <div class="card-body bg-black bg-opacity-40 p-3 d-flex justify-content-center align-items-center" style="overflow-x: auto; min-height: 380px;">
-                        <div id="wizard-mapa-svg-container" class="w-100 d-flex justify-content-center align-items-center">
-                            <div class="text-center py-4" id="wizard-map-loader">
-                                <div class="spinner-border spinner-border-sm text-info mb-2" role="status"></div>
-                                <p class="text-muted small mb-0">Cargando distribución del recinto...</p>
+                    <!-- Contenedor del Mapa con Viewport desplazable -->
+                    <div class="card-body bg-black bg-opacity-40 p-3">
+                        <div class="mapa-viewport">
+                            <div id="wizard-mapa-svg-container" class="mapa-grid">
+                                <div class="text-center py-4 w-100" id="wizard-map-loader" style="grid-column: 1 / -1;">
+                                    <div class="spinner-border spinner-border-sm text-info mb-2" role="status"></div>
+                                    <p class="text-muted small mb-0">Cargando distribución del recinto...</p>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -708,73 +710,72 @@
     }
 
     function renderizarWizardPlanta(idx) {
-        const svgContainer = document.getElementById('wizard-mapa-svg-container');
-        if (!svgContainer || !wizardMapaData[idx]) return;
+        const gridContainer = document.getElementById('wizard-mapa-svg-container');
+        if (!gridContainer || !wizardMapaData[idx]) return;
 
         const p = wizardMapaData[idx];
-        const filas = Math.max(p.filas || 8, 8);
-        const columnas = Math.max(p.columnas || 8, 8);
-        
-        const cellW = 54;
-        const cellH = 46;
-        const gapX = 14;
-        const gapY = 14;
-        const padX = 30;
-        const padY = 30;
+        const stands = p.stands || [];
 
-        const totalW = padX * 2 + columnas * (cellW + gapX);
-        const totalH = padY * 2 + filas * (cellH + gapY);
+        if (stands.length === 0) {
+            gridContainer.innerHTML = '<p class="text-muted small py-4 text-center w-100" style="grid-column: 1 / -1;">No hay stands activos en esta planta.</p>';
+            return;
+        }
 
         let nodesHtml = '';
-        (p.stands || []).forEach(stand => {
-            const c = (stand.pos_col > 0) ? stand.pos_col - 1 : 0;
-            const r = (stand.pos_fila > 0) ? stand.pos_fila - 1 : 0;
-            const x = padX + c * (cellW + gapX);
-            const y = padY + r * (cellH + gapY);
-
+        stands.forEach(stand => {
             const tieneProyecto = !!(stand.proyecto || stand.proyecto_asignado);
             const esMio = (standSeleccionadoId && standSeleccionadoId == stand.id);
             const bloqueadoPorOtro = stand.bloqueado && !stand.bloqueado_por_mi && !esMio;
 
-            let fill = '#374151'; // Libre (gris oscuro)
-            let stroke = '#6b7280';
+            let bg = '#374151'; // Libre
+            let border = '1.5px solid #6b7280';
             let textColor = '#ffffff';
             let cursor = 'pointer';
             let statusLabel = 'Libre';
+            let disabledAttr = '';
 
             if (esMio) {
-                fill = '#00d2ff';
-                stroke = '#38bdf8';
+                bg = '#00d2ff';
+                border = '3px solid #38bdf8';
                 textColor = '#0b0f19';
                 statusLabel = 'Tu selección (apartado)';
             } else if (tieneProyecto) {
-                fill = '#065f46';
-                stroke = '#10b981';
+                bg = '#065f46';
+                border = '1.5px solid #10b981';
                 textColor = '#d1fae5';
                 cursor = 'not-allowed';
                 statusLabel = 'Ocupado';
+                disabledAttr = 'disabled';
             } else if (bloqueadoPorOtro) {
-                fill = '#92400e';
-                stroke = '#f59e0b';
+                bg = '#92400e';
+                border = '1.5px solid #f59e0b';
                 textColor = '#fef3c7';
                 cursor = 'not-allowed';
                 statusLabel = 'Reservado por otro alumno';
+                disabledAttr = 'disabled';
             }
 
             nodesHtml += `
-                <g class="wizard-stand-node" data-id="${stand.id}" data-num="${stand.numero}" data-libre="${!tieneProyecto && !bloqueadoPorOtro}" style="cursor:${cursor};" onclick="intentarSeleccionarStand(${stand.id}, '${stand.numero}', ${!tieneProyecto && !bloqueadoPorOtro})">
-                    <title>Stand ${stand.numero} (${statusLabel})</title>
-                    <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${esMio ? '3' : '1.5'}" />
-                    <text x="${x + cellW / 2}" y="${y + cellH / 2 + 5}" fill="${textColor}" font-size="11" font-weight="bold" text-anchor="middle" pointer-events="none">${stand.numero}</text>
-                </g>
+                <button type="button"
+                        class="btn-stand stand-btn"
+                        data-id="${stand.id}"
+                        data-num="${stand.numero}"
+                        title="Stand ${stand.numero} (${statusLabel})"
+                        style="background:${bg}; border:${border}; color:${textColor}; cursor:${cursor}; min-width:70px; height:45px; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:0.85rem; border-radius:6px;"
+                        ${disabledAttr}
+                        onclick="intentarSeleccionarStand(${stand.id}, '${stand.numero}', ${!tieneProyecto && !bloqueadoPorOtro})">
+                    ${stand.numero}
+                </button>
             `;
         });
 
-        svgContainer.innerHTML = `
-            <svg viewBox="0 0 ${totalW} ${totalH}" style="max-width:100%; height:auto; background: rgba(0,0,0,0.3); border-radius:8px;">
-                ${nodesHtml}
-            </svg>
-        `;
+        gridContainer.style.display = 'grid';
+        gridContainer.style.gridTemplateColumns = 'repeat(auto-fill, minmax(80px, 1fr))';
+        gridContainer.style.gap = '10px';
+        gridContainer.style.width = '100%';
+        gridContainer.style.padding = '15px';
+        gridContainer.style.boxSizing = 'border-box';
+        gridContainer.innerHTML = nodesHtml;
     }
 
     async function intentarSeleccionarStand(standId, standNum, esLibre) {
