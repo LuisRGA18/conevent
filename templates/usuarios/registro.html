@@ -58,12 +58,22 @@
 
                 <div class="input-group">
                     <label><i class="fas fa-lock"></i> Contraseña</label>
-                    {{ form.password }}
+                    <div style="position: relative; display: flex; align-items: center;">
+                        {{ form.password }}
+                        <button type="button" class="toggle-password-btn" data-target="id_password" style="position: absolute; right: 12px; background: none; border: none; color: #94A3B8; cursor: pointer; padding: 4px;" aria-label="Mostrar u ocultar contraseña">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="input-group">
                     <label><i class="fas fa-shield-alt"></i> Confirmar Contraseña</label>
-                    {{ form.confirm_password }}
+                    <div style="position: relative; display: flex; align-items: center;">
+                        {{ form.confirm_password }}
+                        <button type="button" class="toggle-password-btn" data-target="id_confirm_password" style="position: absolute; right: 12px; background: none; border: none; color: #94A3B8; cursor: pointer; padding: 4px;" aria-label="Mostrar u ocultar contraseña">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <button type="submit" class="btn-login" style="margin-top: 10px;">Crear Cuenta</button>
@@ -95,6 +105,26 @@
                 rolSelect.addEventListener('change', toggleDocenteCode);
                 toggleDocenteCode();
             }
+
+            // Toggle mostrar/ocultar contraseña
+            document.querySelectorAll('.toggle-password-btn').forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    const targetId = this.getAttribute('data-target');
+                    const input = document.getElementById(targetId) || this.parentElement.querySelector('input');
+                    const icon = this.querySelector('i');
+                    if (input) {
+                        if (input.type === 'password') {
+                            input.type = 'text';
+                            icon.classList.remove('fa-eye');
+                            icon.classList.add('fa-eye-slash');
+                        } else {
+                            input.type = 'password';
+                            icon.classList.remove('fa-eye-slash');
+                            icon.classList.add('fa-eye');
+                        }
+                    }
+                });
+            });
         });
     </script>
 </body>

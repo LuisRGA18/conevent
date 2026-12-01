@@ -215,6 +215,7 @@ def registro_view(request):
             # Sanitización estricta de rol en registro público
             if user.rol == 'ADMIN' or user.rol not in ('ALUMNO', 'EVALUADOR'):
                 user.rol = 'ALUMNO'
+                user.is_staff = False
 
             # Extraer matrícula del correo institucional si aplica (ej. 2023123456@uteq.edu.mx)
             matricula_match = re.search(r'\d+', user.email.split('@')[0])
