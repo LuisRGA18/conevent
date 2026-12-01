@@ -524,9 +524,9 @@
 
                     <!-- Contenedor del Mapa con Viewport desplazable -->
                     <div class="card-body bg-black bg-opacity-40 p-3">
-                        <div class="mapa-viewport">
-                            <div id="wizard-mapa-svg-container" class="mapa-grid">
-                                <div class="text-center py-4 w-100" id="wizard-map-loader" style="grid-column: 1 / -1;">
+                        <div class="mapa-viewport d-flex justify-content-center align-items-start">
+                            <div id="wizard-mapa-svg-container" class="w-100 d-flex justify-content-center align-items-center">
+                                <div class="text-center py-4 w-100" id="wizard-map-loader">
                                     <div class="spinner-border spinner-border-sm text-info mb-2" role="status"></div>
                                     <p class="text-muted small mb-0">Cargando distribución del recinto...</p>
                                 </div>
@@ -709,73 +709,266 @@
         });
     }
 
-    function renderizarWizardPlanta(idx) {
-        const gridContainer = document.getElementById('wizard-mapa-svg-container');
-        if (!gridContainer || !wizardMapaData[idx]) return;
+    function renderWizardDefsSVG() {
+        return `
+          <defs>
+            <marker id="w-arrow-start" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#94a3b8" />
+            </marker>
+            <marker id="w-arrow-end" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#94a3b8" />
+            </marker>
+          </defs>
+        `;
+    }
 
-        const p = wizardMapaData[idx];
-        const stands = p.stands || [];
+    function renderWizardStandNodeSVG(s, x, y, width, height) {
+        const tieneProyecto = !!(s.proyecto || s.proyecto_asignado);
+        const esMio = (standSeleccionadoId && standSeleccionadoId == s.id);
+        const bloqueadoPorOtro = s.bloqueado && !s.bloqueado_por_mi && !esMio;
+        const esLibre = !tieneProyecto && !bloqueadoPorOtro;
+
+        let fill = '#374151';       // Gris oscuro (Libre)
+        let stroke = '#6b7280';
+        let textColor = '#ffffff';
+        let cursor = 'pointer';
+        let statusLabel = 'Libre';
+
+        if (esMio) {
+            fill = '#00d2ff';       // Azul / Cyan (Tu selección)
+            stroke = '#38bdf8';
+            textColor = '#0b0f19';
+            statusLabel = 'Tu selección (apartado)';
+        } else if (tieneProyecto) {
+            fill = '#065f46';       // Verde (Ocupado)
+            stroke = '#059669';
+            textColor = '#d1fae5';
+            cursor = 'not-allowed';
+            statusLabel = 'Ocupado';
+        } else if (bloqueadoPorOtro) {
+            fill = '#92400e';       // Naranja (Bloqueado por otro)
+            stroke = '#f59e0b';
+            textColor = '#fef3c7';
+            cursor = 'not-allowed';
+            statusLabel = 'Reservado temporalmente';
+        }
+
+        const labelNum = String(s.numero || '').replace(/^(PB-|PA-)/, '');
+        const fontSize = width >= 40 ? 10 : 8;
+
+        return `
+          <g class="wizard-stand-node" data-id="${s.id}" data-num="${s.numero}" style="cursor:${cursor};"
+             onclick="intentarSeleccionarStand(${s.id}, '${s.numero}', ${esLibre})">
+            <title>Stand ${s.numero} (${statusLabel})</title>
+            <rect x="${x}" y="${y}" width="${width}" height="${height}" rx="4"
+                  fill="${fill}" fill-opacity="0.95" stroke="${stroke}" stroke-width="${esMio ? '2.5' : '1.5'}" />
+            <text x="${x + width / 2}" y="${y + height / 2 + 3.5}"
+                  fill="${textColor}" font-size="${fontSize}" font-weight="bold" text-anchor="middle" pointer-events="none">${labelNum}</text>
+          </g>
+        `;
+    }
+
+    function renderWizardCotaSVG(x1, y1, x2, y2, label, textOffsetX, textOffsetY, isVertical) {
+        textOffsetX = textOffsetX || 0;
+        textOffsetY = textOffsetY || 0;
+        const mx = (x1 + x2) / 2 + textOffsetX;
+        const my = (y1 + y2) / 2 + textOffsetY - (isVertical ? 0 : 6);
+        const rot = isVertical ? `transform="rotate(-90 ${mx} ${my})"` : '';
+        return `
+          <g class="cota-metrica">
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#94a3b8" stroke-width="1.2"
+                  marker-start="url(#w-arrow-start)" marker-end="url(#w-arrow-end)" />
+            <text x="${mx}" y="${my}" fill="#94a3b8" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle" ${rot}>${label}</text>
+          </g>
+        `;
+    }
+
+    function renderWizardLabelSVG(x, y, text, fontSize, color, anchor, letterSpacing) {
+        return `<text x="${x}" y="${y}" fill="${color || '#38bdf8'}" font-size="${fontSize || 10}" font-weight="bold" text-anchor="${anchor || 'middle'}" letter-spacing="${letterSpacing || 1}">${text}</text>`;
+    }
+
+    function renderWizardAuditorio(planta, stands) {
+        const nodeWidth = 100, nodeHeight = 22, gapX = 36, gapY = 12, marginX = 40, marginY = 60;
+        const cols = Math.max(planta.columnas || 7, 7);
+        const filas = Math.max(planta.filas || 10, 10);
+        const svgWidth = Math.max(760, marginX * 2 + cols * (nodeWidth + gapX));
+        const svgHeight = Math.max(380, marginY + filas * (nodeHeight + gapY) + 40);
+
+        let svgHTML = `<svg viewBox="0 0 ${svgWidth} ${svgHeight}" class="w-100" style="max-height: 520px; height: auto;" xmlns="http://www.w3.org/2000/svg">`;
+        svgHTML += renderWizardDefsSVG();
+        svgHTML += `
+          <g>
+            <rect x="40" y="10" width="${svgWidth - 80}" height="32" rx="6" fill="#1e293b" stroke="#3b82f6" stroke-width="1.5" />
+            <text x="${svgWidth / 2}" y="30" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle" letter-spacing="2">ESCENARIO / ZONA PRINCIPAL — AUDITORIO UTEQ</text>
+          </g>
+        `;
+        for (let f = 1; f <= filas; f++) {
+            const y = marginY + (f - 1) * (nodeHeight + gapY) + nodeHeight / 2;
+            svgHTML += `<line x1="40" y1="${y}" x2="${svgWidth - 40}" y2="${y}" stroke="#1e293b" stroke-dasharray="2 4" stroke-width="0.5" />`;
+        }
+        stands.forEach(s => {
+            const x = marginX + ((s.pos_col || 1) - 1) * (nodeWidth + gapX);
+            const y = marginY + ((s.pos_fila || 1) - 1) * (nodeHeight + gapY);
+            svgHTML += renderWizardStandNodeSVG(s, x, y, nodeWidth, nodeHeight);
+        });
+        svgHTML += `</svg>`;
+        return svgHTML;
+    }
+
+    function renderWizardEdificioKPlantaBaja(planta, stands) {
+        const CELDA = 24, PASILLO = 70, PAD = 50;
+        const filasA = 24, filasB = 13;
+        const pasilloAlto = filasA * CELDA;
+        const pasilloAncho = CELDA * 2 + PASILLO;
+        const extAncho = filasB * CELDA;
+        const extAlto = CELDA * 2 + PASILLO;
+
+        const extX = PAD, xPasillo = PAD + extAncho, y0 = PAD, y1 = PAD + pasilloAlto;
+        const extY = y1 - extAlto, xMax = xPasillo + pasilloAncho;
+        const svgWidth = PAD * 2 + extAncho + pasilloAncho + 40;
+        const svgHeight = PAD * 2 + pasilloAlto + 60;
+
+        let svg = `<svg viewBox="0 0 ${svgWidth} ${svgHeight}" class="w-100" style="max-height: 640px; height: auto;" xmlns="http://www.w3.org/2000/svg">`;
+        svg += renderWizardDefsSVG();
+        const lPoints = `${xPasillo},${y0} ${xMax},${y0} ${xMax},${y1} ${extX},${y1} ${extX},${extY} ${xPasillo},${extY}`;
+        svg += `
+          <g>
+            <polygon points="${lPoints}" fill="#111827" stroke="#38bdf8" stroke-width="2.5" />
+            <rect x="${xPasillo + CELDA}" y="${y0}" width="${PASILLO}" height="${pasilloAlto - extAlto}" fill="#1e293b" fill-opacity="0.4" />
+            <rect x="${extX + CELDA}" y="${extY + CELDA}" width="${extAncho + pasilloAncho - CELDA * 2}" height="${PASILLO}" fill="#1e293b" fill-opacity="0.4" />
+            <line x1="${xPasillo}" y1="${extY}" x2="${xPasillo}" y2="${y1}" stroke="#334155" stroke-dasharray="4 4" stroke-width="1.5" />
+            <rect x="${xPasillo}" y="${y0 + 20 * CELDA}" width="${pasilloAncho}" height="${4 * CELDA}"
+                  fill="#1e1b4b" fill-opacity="0.8" stroke="#6366f1" stroke-dasharray="4 4" stroke-width="1.5" rx="4" />
+            <text x="${xPasillo + pasilloAncho / 2}" y="${y0 + 22 * CELDA + 4}" fill="#a5b4fc" font-size="10" font-weight="bold"
+                  text-anchor="middle" letter-spacing="1">ÁREA DE ESCALERAS</text>
+          </g>
+        `;
+        svg += renderWizardCotaSVG(xPasillo, y0 - 18, xMax, y0 - 18, "5.00 m");
+        svg += renderWizardCotaSVG(xMax + 20, y0, xMax + 20, y1, "29.00 m (Pasillo Principal)", 15, 0, true);
+        svg += renderWizardCotaSVG(extX - 22, extY, extX - 22, y1, "6.67 m (Frente)", -15, 0, true);
+        svg += renderWizardCotaSVG(extX, y1 + 22, xMax, y1 + 22, "16.00 m (Extensión L)");
+
+        const pasilloCX = xPasillo + CELDA + PASILLO / 2;
+        const pasilloCY = y0 + (pasilloAlto - extAlto) / 2;
+        svg += `<text x="${pasilloCX}" y="${pasilloCY}" fill="#94a3b8" font-size="11" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${pasilloCX} ${pasilloCY})" letter-spacing="3">PASILLO CENTRAL</text>`;
+
+        const extCX = extX + extAncho / 2;
+        const extCY = extY + CELDA + PASILLO / 2 + 4;
+        svg += `<text x="${extCX}" y="${extCY}" fill="#94a3b8" font-size="11" font-weight="bold" text-anchor="middle" letter-spacing="3">EXTENSIÓN L</text>`;
+
+        const entradaX = extX + CELDA + PASILLO / 2;
+        svg += `<text x="${entradaX}" y="${y1 + 42}" fill="#f59e0b" font-size="12" font-weight="bold" text-anchor="middle" letter-spacing="2">↑ ENTRADA PRINCIPAL</text>`;
+
+        svg += renderWizardLabelSVG(xPasillo + pasilloAncho / 2, y0 + 15, "SECCIÓN A (29m × 5m)", 9, '#38bdf8', 'middle', 1);
+        svg += renderWizardLabelSVG(extCX, extY + 15, "SECCIÓN B (16m × 6.67m)", 9, '#38bdf8', 'middle', 1);
+
+        stands.forEach(s => {
+            let x, y;
+            if (s.pos_fila <= 24) {
+                x = (s.pos_col === 1) ? xPasillo : xPasillo + CELDA + PASILLO;
+                y = y0 + (s.pos_fila - 1) * CELDA;
+            } else {
+                const fExt = s.pos_fila - 24;
+                x = extX + (fExt - 1) * CELDA;
+                y = (s.pos_col === 1) ? extY : extY + CELDA + PASILLO;
+            }
+            svg += renderWizardStandNodeSVG(s, x, y, CELDA, CELDA);
+        });
+        svg += `</svg>`;
+        return svg;
+    }
+
+    function renderWizardEdificioKPlantaAlta(planta, stands) {
+        const CELDA = 24, PASILLO = 70, PAD = 50;
+        const filasRectas = 24, filasEns = 5, fondoAlto = CELDA;
+        const rectoAlto = filasRectas * CELDA, rectoAncho = CELDA * 2 + PASILLO;
+        const ensPasillo = PASILLO + 60, ensAncho = CELDA * 2 + ensPasillo, ensAlto = filasEns * CELDA;
+        const x0 = PAD, y0 = PAD, x1 = x0 + rectoAncho, yEns = y0 + rectoAlto, x2 = x0 + ensAncho, yFondo = yEns + ensAlto + fondoAlto;
+        const svgWidth = PAD * 2 + ensAncho + 60;
+        const svgHeight = PAD * 2 + rectoAlto + ensAlto + fondoAlto + 60;
+
+        let svg = `<svg viewBox="0 0 ${svgWidth} ${svgHeight}" class="w-100" style="max-height: 720px; height: auto;" xmlns="http://www.w3.org/2000/svg">`;
+        svg += renderWizardDefsSVG();
+        const contorno = `${x0},${y0} ${x1},${y0} ${x1},${yEns} ${x2},${yEns} ${x2},${yFondo} ${x0},${yFondo}`;
+        svg += `
+          <g>
+            <polygon points="${contorno}" fill="#111827" stroke="#38bdf8" stroke-width="2.5" />
+            <rect x="${x0 + CELDA}" y="${y0}" width="${PASILLO}" height="${rectoAlto}" fill="#1e293b" fill-opacity="0.4" />
+            <rect x="${x0 + CELDA}" y="${yEns}" width="${ensPasillo}" height="${ensAlto}" fill="#1e293b" fill-opacity="0.4" />
+            <line x1="${x0}" y1="${yEns}" x2="${x2}" y2="${yEns}" stroke="#334155" stroke-dasharray="4 4" stroke-width="1.5" />
+            <line x1="${x1}" y1="${yEns}" x2="${x1}" y2="${yFondo}" stroke="#334155" stroke-dasharray="4 4" stroke-width="1.5" />
+            <rect x="${x2 - CELDA}" y="${yEns}" width="${CELDA}" height="${3 * CELDA}"
+                  fill="#1e1b4b" fill-opacity="0.8" stroke="#6366f1" stroke-dasharray="3 3" stroke-width="1.5" rx="3" />
+            <text x="${x2 - CELDA / 2}" y="${yEns + 1.5 * CELDA + 3}" fill="#a5b4fc" font-size="8" font-weight="bold"
+                  text-anchor="middle" transform="rotate(-90 ${x2 - CELDA / 2} ${yEns + 1.5 * CELDA + 3})">ESCALERAS</text>
+          </g>
+        `;
+        svg += renderWizardCotaSVG(x0 - 25, y0, x0 - 25, yEns, "29.00 m (Tramo Recto)", -15, 0, true);
+        svg += renderWizardCotaSVG(x0, y0 - 18, x1, y0 - 18, "5.00 m");
+        svg += renderWizardCotaSVG(x2 + 20, yEns, x2 + 20, yFondo, "6.67 m", 15, 0, true);
+        svg += renderWizardCotaSVG(x0, yFondo + 22, x2, yFondo + 22, "7.33 m (Base Ensanchada)");
+
+        const pasilloCX = x0 + CELDA + PASILLO / 2, pasilloCY = y0 + rectoAlto / 2;
+        svg += `<text x="${pasilloCX}" y="${pasilloCY}" fill="#94a3b8" font-size="11" font-weight="bold" text-anchor="middle" transform="rotate(-90 ${pasilloCX} ${pasilloCY})" letter-spacing="3">PASILLO CENTRAL</text>`;
+
+        const ensCX = x0 + CELDA + ensPasillo / 2, ensCY = yEns + ensAlto / 2 + 4;
+        svg += `<text x="${ensCX}" y="${ensCY}" fill="#94a3b8" font-size="11" font-weight="bold" text-anchor="middle" letter-spacing="3">ENSANCHAMIENTO</text>`;
+        svg += `<text x="${ensCX}" y="${yFondo + 42}" fill="#f59e0b" font-size="12" font-weight="bold" text-anchor="middle" letter-spacing="1.5">↑ LLEGADA DE ESCALERAS / ENTRADA</text>`;
+
+        svg += renderWizardLabelSVG(x0 + rectoAncho / 2, y0 + 15, "TRAMO ALARGADO (29m × 5m)", 9, '#38bdf8', 'middle', 1);
+        svg += renderWizardLabelSVG(ensCX, yEns + 15, "ZONA ENSANCHADA (7.33m)", 9, '#38bdf8', 'middle', 1);
+
+        stands.forEach(s => {
+            let x, y;
+            if (s.pos_fila <= 24) {
+                x = (s.pos_col === 1) ? x0 : x0 + CELDA + PASILLO;
+                y = y0 + (s.pos_fila - 1) * CELDA;
+            } else if (s.pos_fila <= 29) {
+                const fEns = s.pos_fila - 24;
+                x = (s.pos_col === 1) ? x0 : x2 - CELDA;
+                y = yEns + (fEns - 1) * CELDA;
+            } else {
+                const colIdx = s.pos_col - 1;
+                const spacing = (ensAncho - CELDA) / 5;
+                x = x0 + colIdx * spacing;
+                y = yEns + ensAlto;
+            }
+            svg += renderWizardStandNodeSVG(s, x, y, CELDA, CELDA);
+        });
+        svg += `</svg>`;
+        return svg;
+    }
+
+    function renderizarWizardPlanta(idx) {
+        const container = document.getElementById('wizard-mapa-svg-container');
+        if (!container || !wizardMapaData[idx]) return;
+
+        const planta = wizardMapaData[idx];
+        const stands = planta.stands || [];
 
         if (stands.length === 0) {
-            gridContainer.innerHTML = '<p class="text-muted small py-4 text-center w-100" style="grid-column: 1 / -1;">No hay stands activos en esta planta.</p>';
+            container.innerHTML = '<p class="text-muted small py-4 text-center w-100">No hay stands activos en esta planta.</p>';
             return;
         }
 
-        let nodesHtml = '';
-        stands.forEach(stand => {
-            const tieneProyecto = !!(stand.proyecto || stand.proyecto_asignado);
-            const esMio = (standSeleccionadoId && standSeleccionadoId == stand.id);
-            const bloqueadoPorOtro = stand.bloqueado && !stand.bloqueado_por_mi && !esMio;
+        const recintoId = planta.recinto_id;
+        const nombre = (planta.planta_nombre || "").toLowerCase();
+        const esAuditorio = recintoId === 1 || nombre.includes("auditorio") || (planta.filas === 10 && planta.columnas === 7);
+        const esPlantaBaja = !esAuditorio && (planta.nivel === 0 || nombre.includes("baja"));
+        const esPlantaAlta = !esAuditorio && (planta.nivel === 1 || nombre.includes("alta"));
 
-            let bg = '#374151'; // Libre
-            let border = '1.5px solid #6b7280';
-            let textColor = '#ffffff';
-            let cursor = 'pointer';
-            let statusLabel = 'Libre';
-            let disabledAttr = '';
+        let svgHTML = "";
+        if (esAuditorio) {
+            svgHTML = renderWizardAuditorio(planta, stands);
+        } else if (esPlantaBaja) {
+            svgHTML = renderWizardEdificioKPlantaBaja(planta, stands);
+        } else if (esPlantaAlta) {
+            svgHTML = renderWizardEdificioKPlantaAlta(planta, stands);
+        } else {
+            svgHTML = renderWizardAuditorio(planta, stands);
+        }
 
-            if (esMio) {
-                bg = '#00d2ff';
-                border = '3px solid #38bdf8';
-                textColor = '#0b0f19';
-                statusLabel = 'Tu selección (apartado)';
-            } else if (tieneProyecto) {
-                bg = '#065f46';
-                border = '1.5px solid #10b981';
-                textColor = '#d1fae5';
-                cursor = 'not-allowed';
-                statusLabel = 'Ocupado';
-                disabledAttr = 'disabled';
-            } else if (bloqueadoPorOtro) {
-                bg = '#92400e';
-                border = '1.5px solid #f59e0b';
-                textColor = '#fef3c7';
-                cursor = 'not-allowed';
-                statusLabel = 'Reservado por otro alumno';
-                disabledAttr = 'disabled';
-            }
-
-            nodesHtml += `
-                <button type="button"
-                        class="btn-stand stand-btn"
-                        data-id="${stand.id}"
-                        data-num="${stand.numero}"
-                        title="Stand ${stand.numero} (${statusLabel})"
-                        style="background:${bg}; border:${border}; color:${textColor}; cursor:${cursor}; min-width:70px; height:45px; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:0.85rem; border-radius:6px;"
-                        ${disabledAttr}
-                        onclick="intentarSeleccionarStand(${stand.id}, '${stand.numero}', ${!tieneProyecto && !bloqueadoPorOtro})">
-                    ${stand.numero}
-                </button>
-            `;
-        });
-
-        gridContainer.style.display = 'grid';
-        gridContainer.style.gridTemplateColumns = 'repeat(auto-fill, minmax(80px, 1fr))';
-        gridContainer.style.gap = '10px';
-        gridContainer.style.width = '100%';
-        gridContainer.style.padding = '15px';
-        gridContainer.style.boxSizing = 'border-box';
-        gridContainer.innerHTML = nodesHtml;
+        container.innerHTML = svgHTML;
     }
 
     async function intentarSeleccionarStand(standId, standNum, esLibre) {
