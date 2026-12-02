@@ -183,10 +183,10 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label text-white-50 small">Asignar a Stand (Opcional)</label>
-                            <select name="stand_asignado" class="form-select">
+                            <select name="stand_asignado" id="id_stand" class="form-select bg-dark text-white border-secondary">
                                 <option value="">-- Sin Stand --</option>
-                                {% for stand in stands %}
-                                    <option value="{{ stand.id }}">Stand {{ stand.numero }} ({{ stand.get_zona_display }})</option>
+                                {% for st in stands %}
+                                    <option value="{{ st.id }}">{{ st.planta.nombre|default:"General" }} - Stand {{ st.numero }}</option>
                                 {% endfor %}
                             </select>
                         </div>

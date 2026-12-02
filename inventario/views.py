@@ -272,7 +272,13 @@ def gestionar_inventario_view(request):
     if not ver_historial:
         items_qs = items_qs.exclude(estatus='DEVUELTO')
 
-    stands = Stand.objects.filter(esta_activo=True).order_by('numero')
+    stands_qs = Stand.objects.filter(esta_activo=True).select_related('planta')
+    if evento_activo and evento_activo.recinto:
+        stands_qs = stands_qs.filter(planta__recinto=evento_activo.recinto)
+    else:
+        stands_qs = stands_qs.filter(planta__recinto__nombre__icontains='Edificio K')
+
+    stands = stands_qs.order_by('planta__nivel', 'pos_fila', 'pos_col', 'numero')
     estado_choices = ItemInventario.ESTADO_CHOICES
     estatus_choices = ItemInventario.ESTATUS_CHOICES
     
