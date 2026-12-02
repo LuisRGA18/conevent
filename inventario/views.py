@@ -226,14 +226,23 @@ def generar_qr_lote_pdf_view(request):
 @login_required(login_url='/auth/login/')
 def gestionar_inventario_view(request):
     from espacios.models import Stand
+    from usuarios.models import Proyecto
+    from usuarios.views import get_evento_activo
+
     if request.user.rol != 'ADMIN':
         messages.error(request, "Acceso denegado. Solo administradores pueden ver este panel.")
         return redirect('index')
+
+    evento_activo = get_evento_activo(request)
+    if not evento_activo:
+        messages.warning(request, "Selecciona un evento activo para gestionar su inventario.")
+        return redirect('eventos_portal')
         
     if request.method == 'POST':
         nombre = request.POST.get('nombre', '').strip()
         descripcion = request.POST.get('descripcion', '').strip()
         estado = request.POST.get('estado', 'bueno').strip()
+        estatus = request.POST.get('estatus', 'PRESTADO').strip()
         stand_id = request.POST.get('stand_asignado', '').strip()
         
         if not nombre or not estado:
@@ -244,28 +253,37 @@ def gestionar_inventario_view(request):
                 stand_obj = Stand.objects.filter(id=stand_id).first()
                 
             ItemInventario.objects.create(
+                evento=evento_activo,
                 nombre=nombre,
                 descripcion=descripcion,
                 estado=estado,
+                estatus=estatus if estatus in dict(ItemInventario.ESTATUS_CHOICES) else 'PRESTADO',
                 stand_asignado=stand_obj
             )
-            messages.success(request, f"¡Mobiliario '{nombre}' registrado con éxito!")
+            messages.success(request, f"¡Mobiliario '{nombre}' registrado con éxito en {evento_activo.nombre}!")
             return redirect('inventario:gestionar_inventario')
 
-    from usuarios.models import Proyecto
-    proyectos = Proyecto.objects.filter(estatus='aprobado').order_by('titulo')
+    proyectos = Proyecto.objects.filter(evento=evento_activo, estatus='aprobado').order_by('titulo')
     if not proyectos.exists():
-        proyectos = Proyecto.objects.exclude(estatus='rechazado').order_by('titulo')
+        proyectos = Proyecto.objects.filter(evento=evento_activo).exclude(estatus='rechazado').order_by('titulo')
 
-    items = ItemInventario.objects.all().order_by('nombre').select_related('stand_asignado')
+    ver_historial = request.GET.get('ver_historial') == '1'
+    items_qs = ItemInventario.objects.filter(evento=evento_activo).order_by('nombre').select_related('stand_asignado')
+    if not ver_historial:
+        items_qs = items_qs.exclude(estatus='DEVUELTO')
+
     stands = Stand.objects.filter(esta_activo=True).order_by('numero')
     estado_choices = ItemInventario.ESTADO_CHOICES
+    estatus_choices = ItemInventario.ESTATUS_CHOICES
     
     return render(request, 'inventario/gestionar_inventario.html', {
-        'items': items,
+        'evento_activo': evento_activo,
+        'items': items_qs,
         'stands': stands,
         'estado_choices': estado_choices,
+        'estatus_choices': estatus_choices,
         'proyectos': proyectos,
+        'ver_historial': ver_historial,
     })
 
 
@@ -277,12 +295,27 @@ def cambiar_estado_item_view(request, item_id):
     if request.method == 'POST':
         item = get_object_or_404(ItemInventario, id=item_id)
         nuevo_estado = request.POST.get('estado', '').strip()
+        nuevo_estatus = request.POST.get('estatus', '').strip()
+        observaciones = request.POST.get('observaciones_incidencia', None)
+
+        actualizado = False
         if nuevo_estado in ['bueno', 'regular', 'malo']:
             item.estado = nuevo_estado
+            actualizado = True
+
+        if nuevo_estatus in dict(ItemInventario.ESTATUS_CHOICES):
+            item.estatus = nuevo_estatus
+            actualizado = True
+
+        if observaciones is not None:
+            item.observaciones_incidencia = observaciones.strip()
+            actualizado = True
+
+        if actualizado:
             item.save()
-            messages.success(request, f"Estatus de '{item.nombre}' cambiado a: {item.get_estado_display()}.")
+            messages.success(request, f"Registro de '{item.nombre}' actualizado correctamente.")
         else:
-            messages.error(request, "Estatus no válido.")
+            messages.error(request, "No se recibieron datos válidos para actualizar.")
             
     return redirect('inventario:gestionar_inventario')
 

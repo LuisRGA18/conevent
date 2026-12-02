@@ -22,8 +22,15 @@
         <!-- Listado de Items -->
         <div class="col-lg-8">
             <div class="card bg-dark border-secondary shadow-lg">
-                <div class="card-header border-secondary bg-black bg-opacity-20 py-3">
-                    <h5 class="mb-0 text-success fw-semibold"><i class="fas fa-table me-2"></i>Inventario Registrado</h5>
+                <div class="card-header border-secondary bg-black bg-opacity-20 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mb-0 text-success fw-semibold"><i class="fas fa-table me-2"></i>Inventario Registrado ({{ evento_activo.nombre }})</h5>
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" id="switchHistorialDevueltos" {% if ver_historial %}checked{% endif %}
+                               onchange="window.location.href = this.checked ? '?ver_historial=1' : '?';">
+                        <label class="form-check-label text-white small cursor-pointer" for="switchHistorialDevueltos">
+                            Ver Historial de Devueltos
+                        </label>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -32,9 +39,10 @@
                                 <tr>
                                     <th class="ps-3">Nombre</th>
                                     <th>Stand Asignado</th>
-                                    <th>UUID (Código QR)</th>
+                                    <th class="text-center">Estatus</th>
+                                    <th>Observaciones / Incidencias</th>
                                     <th class="text-center">Estado Físico</th>
-                                    <th class="text-center">Descargar QR</th>
+                                    <th class="text-center">Acciones / QR</th>
                                 </tr>
                             </thead>
                             <tbody class="border-secondary">
@@ -51,7 +59,22 @@
                                             <span class="text-muted small italic">Sin asignar</span>
                                         {% endif %}
                                     </td>
-                                    <td><code class="text-info small" style="font-size: 0.75rem;">{{ item.uuid }}</code></td>
+                                    <td class="text-center">
+                                        {% if item.estatus == 'DISPONIBLE' %}
+                                            <span class="badge bg-success">Disponible</span>
+                                        {% elif item.estatus == 'PRESTADO' %}
+                                            <span class="badge bg-primary">Prestado</span>
+                                        {% elif item.estatus == 'DEVUELTO' %}
+                                            <span class="badge bg-secondary">Devuelto</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">Baja</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="small text-white-50">
+                                            {{ item.observaciones_incidencia|default:"—" }}
+                                        </span>
+                                    </td>
                                     <td class="text-center">
                                         <form action="{% url 'inventario:cambiar_estado_item' item.id %}" method="post" class="d-inline">
                                             {% csrf_token %}
@@ -63,16 +86,56 @@
                                         </form>
                                     </td>
                                     <td class="text-center">
-                                        <a href="{% url 'inventario:generar_qr' item.id %}" class="btn btn-sm btn-outline-info" target="_blank">
-                                            <i class="fas fa-download"></i> PNG
-                                        </a>
+                                        <div class="d-flex justify-content-center gap-1">
+                                            <button type="button" class="btn btn-sm btn-outline-warning"
+                                                    data-bs-toggle="modal" data-bs-target="#modalEstatusItem{{ item.id }}"
+                                                    title="Actualizar Estatus / Registrar Incidencia">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <a href="{% url 'inventario:generar_qr' item.id %}" class="btn btn-sm btn-outline-info" target="_blank" title="Descargar QR">
+                                                <i class="fas fa-qrcode"></i>
+                                            </a>
+                                        </div>
+
+                                        <!-- Modal de Estatus e Incidencia -->
+                                        <div class="modal fade text-start" id="modalEstatusItem{{ item.id }}" tabindex="-1" aria-hidden="true">
+                                          <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content bg-dark text-white border-secondary">
+                                              <div class="modal-header border-secondary">
+                                                <h6 class="modal-title fw-bold text-info"><i class="fas fa-clipboard-list me-2"></i>Actualizar Estatus: {{ item.nombre }}</h6>
+                                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                              </div>
+                                              <form action="{% url 'inventario:cambiar_estado_item' item.id %}" method="post">
+                                                {% csrf_token %}
+                                                <div class="modal-body">
+                                                  <div class="mb-3">
+                                                    <label class="form-label small text-white-50">Estatus del Mobiliario</label>
+                                                    <select name="estatus" class="form-select bg-dark text-white border-secondary">
+                                                      {% for code, label in estatus_choices %}
+                                                        <option value="{{ code }}" {% if item.estatus == code %}selected{% endif %}>{{ label }}</option>
+                                                      {% endfor %}
+                                                    </select>
+                                                  </div>
+                                                  <div class="mb-3">
+                                                    <label class="form-label small text-white-50">Observaciones / Incidencias (Opcional)</label>
+                                                    <textarea name="observaciones_incidencia" rows="3" class="form-control bg-dark text-white border-secondary" placeholder="Describe daños, pérdida o notas de devolución...">{{ item.observaciones_incidencia|default:"" }}</textarea>
+                                                  </div>
+                                                </div>
+                                                <div class="modal-footer border-secondary">
+                                                  <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                  <button type="submit" class="btn btn-sm btn-success fw-bold">Guardar Cambios</button>
+                                                </div>
+                                              </form>
+                                            </div>
+                                          </div>
+                                        </div>
                                     </td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted py-5">
+                                    <td colspan="6" class="text-center text-muted py-5">
                                         <i class="fas fa-box-open fs-2 d-block mb-2"></i>
-                                        No hay elementos de inventario registrados.
+                                        No hay elementos de inventario registrados para este evento.
                                     </td>
                                 </tr>
                                 {% endfor %}

@@ -8,11 +8,19 @@ class ItemInventario(models.Model):
         ('regular', 'Regular / Desgastado'),
         ('malo', 'Dañado / Requiere cambio'),
     ]
+    ESTATUS_CHOICES = [
+        ('DISPONIBLE', 'Disponible / En Almacén'),
+        ('PRESTADO', 'Prestado / En Stand'),
+        ('DEVUELTO', 'Devuelto'),
+        ('BAJA', 'Baja por daño o pérdida'),
+    ]
 
     uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name="Código UUID (para QR)")
     nombre = models.CharField(max_length=100, verbose_name="Nombre del mobiliario/equipo")
     descripcion = models.TextField(blank=True, verbose_name="Descripción o número de serie")
     estado = models.CharField(max_length=15, choices=ESTADO_CHOICES, default='bueno', verbose_name="Estado físico")
+    estatus = models.CharField(max_length=20, choices=ESTATUS_CHOICES, default='PRESTADO', verbose_name="Estatus de préstamo")
+    observaciones_incidencia = models.TextField(blank=True, null=True, verbose_name="Observaciones / Incidencias")
     
     # Ubicación física del ítem (a qué stand está asignado actualmente)
     stand_asignado = models.ForeignKey(
