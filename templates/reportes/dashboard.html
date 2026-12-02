@@ -119,7 +119,9 @@
                     <th scope="col" class="ps-3">Código</th>
                     <th scope="col">Título del Proyecto</th>
                     <th scope="col" class="text-center">Carrera</th>
-                    <th scope="col" class="text-center pe-3">Nota</th>
+                    <th scope="col" class="text-center">Nota Docente</th>
+                    <th scope="col" class="text-center">Nota Externa</th>
+                    <th scope="col" class="text-center pe-3">Promedio Final</th>
                   </tr>
                 </thead>
                 <tbody class="border-secondary small" id="top-projects-tbody">
@@ -230,25 +232,38 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       });
 
-      // 4. Render Bar Chart: Averages
-      const avgLabels = data.calif_promedio_por_carrera.map(c => c.carrera_clave);
-      const avgScores = data.calif_promedio_por_carrera.map(c => c.promedio);
+      // 4. Render Bar Chart: Averages (Docentes vs Externos)
+      const avgLabels = data.carreras_labels || data.calif_promedio_por_carrera.map(c => c.carrera_clave);
+      const docScores = data.promedios_docentes || data.calif_promedio_por_carrera.map(c => c.promedio_docente ?? c.promedio);
+      const extScores = data.promedios_externos || data.calif_promedio_por_carrera.map(c => c.promedio_externo ?? 0);
       new Chart(document.getElementById("chart-calificaciones"), {
         type: 'bar',
         data: {
           labels: avgLabels,
-          datasets: [{
-            label: 'Calificación Promedio',
-            data: avgScores,
-            backgroundColor: 'rgba(139, 92, 246, 0.75)',
-            borderRadius: 4
-          }]
+          datasets: [
+            {
+              label: 'Docentes Evaluadores',
+              data: docScores,
+              backgroundColor: '#38BDF8',
+              borderRadius: 4
+            },
+            {
+              label: 'Evaluadores Externos',
+              data: extScores,
+              backgroundColor: '#34D399',
+              borderRadius: 4
+            }
+          ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { display: false }
+            legend: {
+              display: true,
+              position: 'top',
+              labels: { color: '#E2E8F0', font: { size: 11 } }
+            }
           },
           scales: {
             x: {
@@ -267,17 +282,25 @@ document.addEventListener("DOMContentLoaded", function () {
       if (data.top_proyectos.length === 0) {
         topProjectsTbody.innerHTML = `
           <tr>
-            <td colspan="4" class="text-center text-secondary py-4">No hay proyectos calificados aún.</td>
+            <td colspan="6" class="text-center text-secondary py-4">No hay proyectos calificados aún.</td>
           </tr>`;
       } else {
         let tbodyHTML = '';
-        data.top_proyectos.forEach((p, idx) => {
+        data.top_proyectos.forEach((p) => {
+          const notaDoc = p.promedio_docente !== null && p.promedio_docente !== undefined
+            ? `<span class="fw-semibold text-info">${Number(p.promedio_docente).toFixed(2)}</span>`
+            : `<span class="badge bg-secondary">Sin eval.</span>`;
+          const notaExt = p.promedio_externo !== null && p.promedio_externo !== undefined
+            ? `<span class="fw-semibold text-success">${Number(p.promedio_externo).toFixed(2)}</span>`
+            : `<span class="badge bg-secondary">Sin eval.</span>`;
           tbodyHTML += `
             <tr class="border-secondary">
-              <td class="ps-3 font-monospace text-info">EQU-${String(p.id).padStart(3, '0')}</td>
+              <td class="ps-3 font-monospace text-info">${p.codigo || 'EQU-' + String(p.id).padStart(3, '0')}</td>
               <td class="text-white fw-semibold">${p.titulo}</td>
               <td class="text-center"><span class="badge bg-secondary">${p.carrera_clave}</span></td>
-              <td class="text-center pe-3 fw-bold text-success">${p.calificacion.toFixed(2)}</td>
+              <td class="text-center">${notaDoc}</td>
+              <td class="text-center">${notaExt}</td>
+              <td class="text-center pe-3 fw-bold text-success">${Number(p.calificacion).toFixed(2)}</td>
             </tr>`;
         });
         topProjectsTbody.innerHTML = tbodyHTML;

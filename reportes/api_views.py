@@ -5,7 +5,7 @@ from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, BasePermission
-from usuarios.models import Usuario, Proyecto, Carrera, Evaluacion
+from usuarios.models import Usuario, Proyecto, Carrera, Evaluacion, EvaluacionExterna
 from espacios.models import Stand, AsignacionStand
 from inventario.models import Incidencia
 
@@ -69,28 +69,84 @@ class DashboardReportView(APIView):
             for item in proyectos_carr
         ]
         
-        # 4. Calificación promedio por carrera
-        calif_carr = Proyecto.objects.filter(calificacion_final__isnull=False).values('carrera__nombre', 'carrera__clave').annotate(promedio=Avg('calificacion_final')).order_by('-promedio')
-        calif_promedio_por_carrera = [
-            {
-                'carrera_nombre': item['carrera__nombre'] or 'Sin Carrera',
-                'carrera_clave': item['carrera__clave'] or 'S/C',
-                'promedio': round(float(item['promedio']), 2) if item['promedio'] is not None else 0.0
-            }
-            for item in calif_carr
-        ]
+        # 4. Calificación promedio por carrera (Docentes vs Externos)
+        mapa_cualitativo = {'AU': 10.0, 'DE': 9.0, 'SA': 8.0, 'NA': 6.0}
+        carreras_qs = Carrera.objects.all().order_by('clave')
+        carreras_labels = []
+        promedios_docentes = []
+        promedios_externos = []
+        calif_promedio_por_carrera = []
+
+        for carr in carreras_qs:
+            proys_carr = Proyecto.objects.filter(carrera=carr)
+            if not proys_carr.exists():
+                continue
+
+            # Promedio docentes
+            evals_doc = Evaluacion.objects.filter(proyecto__carrera=carr, calificacion_final__isnull=False)
+            avg_doc = evals_doc.aggregate(prom=Avg('calificacion_final'))['prom']
+            if avg_doc is None:
+                avg_doc = proys_carr.filter(calificacion_final__isnull=False).aggregate(prom=Avg('calificacion_final'))['prom']
+            prom_doc = round(float(avg_doc), 2) if avg_doc is not None else 0.0
+
+            # Promedio externos
+            evals_ext = EvaluacionExterna.objects.filter(proyecto__carrera=carr)
+            vals_ext = []
+            for ev in evals_ext:
+                val = getattr(ev, 'puntaje', None)
+                if val is not None:
+                    try:
+                        vals_ext.append(float(val))
+                        continue
+                    except (ValueError, TypeError):
+                        pass
+                cal = str(getattr(ev, 'calificacion', '') or '').strip().upper()
+                if cal in mapa_cualitativo:
+                    vals_ext.append(mapa_cualitativo[cal])
+            prom_ext = round(sum(vals_ext) / len(vals_ext), 2) if vals_ext else 0.0
+
+            clave = carr.clave or 'S/C'
+            carreras_labels.append(clave)
+            promedios_docentes.append(prom_doc)
+            promedios_externos.append(prom_ext)
+            calif_promedio_por_carrera.append({
+                'carrera_nombre': carr.nombre or 'Sin Carrera',
+                'carrera_clave': clave,
+                'promedio': prom_doc,
+                'promedio_docente': prom_doc,
+                'promedio_externo': prom_ext,
+            })
         
-        # 5. Top 5 Proyectos mejor calificados
-        top_proy_qs = Proyecto.objects.filter(calificacion_final__isnull=False).order_by('-calificacion_final', 'titulo')[:5]
-        top_proyectos = [
-            {
+        # 5. Top 5 Proyectos mejor calificados (con desglose Docente y Externo)
+        top_proy_qs = Proyecto.objects.filter(calificacion_final__isnull=False).select_related('carrera').prefetch_related('evaluaciones', 'evaluaciones_externas').order_by('-calificacion_final', 'titulo')[:5]
+        top_proyectos = []
+        for p in top_proy_qs:
+            doc_vals = [float(e.calificacion_final) for e in p.evaluaciones.all() if e.calificacion_final is not None]
+            prom_doc_p = round(sum(doc_vals) / len(doc_vals), 2) if doc_vals else (round(float(p.calificacion_final), 2) if p.calificacion_final is not None else None)
+
+            ext_vals = []
+            for ev in p.evaluaciones_externas.all():
+                val = getattr(ev, 'puntaje', None)
+                if val is not None:
+                    try:
+                        ext_vals.append(float(val))
+                        continue
+                    except (ValueError, TypeError):
+                        pass
+                cal = str(getattr(ev, 'calificacion', '') or '').strip().upper()
+                if cal in mapa_cualitativo:
+                    ext_vals.append(mapa_cualitativo[cal])
+            prom_ext_p = round(sum(ext_vals) / len(ext_vals), 2) if ext_vals else None
+
+            top_proyectos.append({
                 'id': p.id,
+                'codigo': p.codigo or f"EQU-{str(p.id).zfill(3)}",
                 'titulo': p.titulo,
                 'carrera_clave': p.carrera.clave if p.carrera else 'S/C',
-                'calificacion': float(p.calificacion) if p.calificacion is not None else 0.0
-            }
-            for p in top_proy_qs
-        ]
+                'promedio_docente': prom_doc_p,
+                'promedio_externo': prom_ext_p,
+                'calificacion': round(float(p.calificacion_final), 2) if p.calificacion_final is not None else 0.0,
+            })
         
         # 6. Distribución de stands por zona
         stands_qs = Stand.objects.values('zona').annotate(
@@ -126,6 +182,9 @@ class DashboardReportView(APIView):
             'proyectos_por_categoria': proyectos_por_categoria,
             'proyectos_por_carrera': proyectos_por_carrera,
             'calif_promedio_por_carrera': calif_promedio_por_carrera,
+            'carreras_labels': carreras_labels,
+            'promedios_docentes': promedios_docentes,
+            'promedios_externos': promedios_externos,
             'top_proyectos': top_proyectos,
             'stands_por_zona': stands_por_zona,
             'incidencias_por_prioridad': incidencias_por_prioridad,
