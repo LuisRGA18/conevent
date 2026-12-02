@@ -21,14 +21,18 @@ class DashboardReportView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOrEvaluador]
     
     def get(self, request):
+        from usuarios.views import get_evento_activo
+        evento_activo = get_evento_activo(request)
+        proyectos_base = Proyecto.objects.filter(evento=evento_activo) if evento_activo else Proyecto.objects.all()
+
         # 1. Métricas generales
         total_usuarios = Usuario.objects.count()
-        total_proyectos = Proyecto.objects.count()
-        proyectos_evaluados = Proyecto.objects.filter(calificacion_final__isnull=False).count()
-        proyectos_sin_evaluar = Proyecto.objects.filter(calificacion_final__isnull=True).count()
+        total_proyectos = proyectos_base.count()
+        proyectos_evaluados = proyectos_base.filter(calificacion_final__isnull=False).count()
+        proyectos_sin_evaluar = proyectos_base.filter(calificacion_final__isnull=True).count()
         total_stands = Stand.objects.count()
-        stands_ocupados = AsignacionStand.objects.count()
-        stands_libres = Stand.objects.filter(esta_activo=True, asignacion__isnull=True).count()
+        stands_ocupados = AsignacionStand.objects.filter(proyecto__evento=evento_activo, activa=True).count() if evento_activo else AsignacionStand.objects.filter(activa=True).count()
+        stands_libres = max(0, Stand.objects.filter(esta_activo=True).count() - stands_ocupados)
         total_incidencias = Incidencia.objects.count()
         incidencias_resueltas = Incidencia.objects.filter(resuelta=True).count()
         incidencias_activas = Incidencia.objects.filter(resuelta=False).count()
@@ -47,7 +51,7 @@ class DashboardReportView(APIView):
         }
         
         # 2. Proyectos por categoría
-        proyectos_cat = Proyecto.objects.values('categoria').annotate(cantidad=Count('id')).order_by('-cantidad')
+        proyectos_cat = proyectos_base.values('categoria').annotate(cantidad=Count('id')).order_by('-cantidad')
         cat_map = dict(Proyecto.CATEGORIA_CHOICES)
         proyectos_por_categoria = [
             {
@@ -59,7 +63,7 @@ class DashboardReportView(APIView):
         ]
         
         # 3. Proyectos por carrera
-        proyectos_carr = Proyecto.objects.values('carrera__nombre', 'carrera__clave').annotate(cantidad=Count('id')).order_by('-cantidad')
+        proyectos_carr = proyectos_base.values('carrera__nombre', 'carrera__clave').annotate(cantidad=Count('id')).order_by('-cantidad')
         proyectos_por_carrera = [
             {
                 'carrera_nombre': item['carrera__nombre'] or 'Sin Carrera',
@@ -78,19 +82,23 @@ class DashboardReportView(APIView):
         calif_promedio_por_carrera = []
 
         for carr in carreras_qs:
-            proys_carr = Proyecto.objects.filter(carrera=carr)
+            proys_carr = proyectos_base.filter(carrera=carr)
             if not proys_carr.exists():
                 continue
 
-            # Promedio docentes
+            # Promedio docentes (estricto por evento activo)
             evals_doc = Evaluacion.objects.filter(proyecto__carrera=carr, calificacion_final__isnull=False)
+            if evento_activo:
+                evals_doc = evals_doc.filter(proyecto__evento=evento_activo)
             avg_doc = evals_doc.aggregate(prom=Avg('calificacion_final'))['prom']
             if avg_doc is None:
                 avg_doc = proys_carr.filter(calificacion_final__isnull=False).aggregate(prom=Avg('calificacion_final'))['prom']
             prom_doc = round(float(avg_doc), 2) if avg_doc is not None else 0.0
 
-            # Promedio externos
+            # Promedio externos (estricto por evento activo)
             evals_ext = EvaluacionExterna.objects.filter(proyecto__carrera=carr)
+            if evento_activo:
+                evals_ext = evals_ext.filter(proyecto__evento=evento_activo)
             vals_ext = []
             for ev in evals_ext:
                 val = getattr(ev, 'puntaje', None)
@@ -117,8 +125,8 @@ class DashboardReportView(APIView):
                 'promedio_externo': prom_ext,
             })
         
-        # 5. Top 5 Proyectos mejor calificados (con desglose Docente y Externo)
-        top_proy_qs = Proyecto.objects.filter(calificacion_final__isnull=False).select_related('carrera').prefetch_related('evaluaciones', 'evaluaciones_externas').order_by('-calificacion_final', 'titulo')[:5]
+        # 5. Top 5 Proyectos mejor calificados (con desglose Docente, Externo y Grupo)
+        top_proy_qs = proyectos_base.filter(calificacion_final__isnull=False).select_related('carrera').prefetch_related('evaluaciones', 'evaluaciones_externas').order_by('-calificacion_final', 'titulo')[:5]
         top_proyectos = []
         for p in top_proy_qs:
             doc_vals = [float(e.calificacion_final) for e in p.evaluaciones.all() if e.calificacion_final is not None]
@@ -143,6 +151,7 @@ class DashboardReportView(APIView):
                 'codigo': p.codigo or f"EQU-{str(p.id).zfill(3)}",
                 'titulo': p.titulo,
                 'carrera_clave': p.carrera.clave if p.carrera else 'S/C',
+                'grupo': p.grupo or 'S/G',
                 'promedio_docente': prom_doc_p,
                 'promedio_externo': prom_ext_p,
                 'calificacion': round(float(p.calificacion_final), 2) if p.calificacion_final is not None else 0.0,

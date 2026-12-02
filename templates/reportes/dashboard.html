@@ -119,6 +119,7 @@
                     <th scope="col" class="ps-3">Código</th>
                     <th scope="col">Título del Proyecto</th>
                     <th scope="col" class="text-center">Carrera</th>
+                    <th scope="col" class="text-center">Grupo</th>
                     <th scope="col" class="text-center">Nota Docente</th>
                     <th scope="col" class="text-center">Nota Externa</th>
                     <th scope="col" class="text-center pe-3">Promedio Final</th>
@@ -282,7 +283,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (data.top_proyectos.length === 0) {
         topProjectsTbody.innerHTML = `
           <tr>
-            <td colspan="6" class="text-center text-secondary py-4">No hay proyectos calificados aún.</td>
+            <td colspan="7" class="text-center text-secondary py-4">No hay proyectos calificados aún.</td>
           </tr>`;
       } else {
         let tbodyHTML = '';
@@ -298,6 +299,7 @@ document.addEventListener("DOMContentLoaded", function () {
               <td class="ps-3 font-monospace text-info">${p.codigo || 'EQU-' + String(p.id).padStart(3, '0')}</td>
               <td class="text-white fw-semibold">${p.titulo}</td>
               <td class="text-center"><span class="badge bg-secondary">${p.carrera_clave}</span></td>
+              <td class="text-center"><span class="badge bg-dark border border-info text-info">${p.grupo || 'S/G'}</span></td>
               <td class="text-center">${notaDoc}</td>
               <td class="text-center">${notaExt}</td>
               <td class="text-center pe-3 fw-bold text-success">${Number(p.calificacion).toFixed(2)}</td>
