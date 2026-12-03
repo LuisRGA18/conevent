@@ -186,10 +186,11 @@ def asignar_stand_manual_view(request, stand_pk):
         
         return redirect('espacios:gestionar_stands')
     
+    from django.db.models import Q
     proyectos_qs = Proyecto.objects.filter(evento=evento) if evento else Proyecto.objects.all()
-    proyectos_disponibles = proyectos_qs.exclude(
-        asignacionstand__activa=True
-    ).exclude(estatus='rechazado').order_by('carrera__clave', 'titulo')
+    proyectos_disponibles = proyectos_qs.filter(
+        Q(asignacionstand__isnull=True) | Q(asignacionstand__activa=False) | Q(asignacionstand__stand=stand, asignacionstand__activa=True)
+    ).exclude(estatus='rechazado').distinct().order_by('carrera__clave', 'grupo', 'titulo')
     
     asignacion_actual = AsignacionStand.objects.filter(
         stand=stand, activa=True

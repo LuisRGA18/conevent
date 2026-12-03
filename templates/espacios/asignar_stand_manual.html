@@ -30,16 +30,11 @@
         {% csrf_token %}
         <div class="mb-4">
           <label class="form-label text-white-50 small">Seleccionar proyecto para asignar *</label>
-          <select name="proyecto_id" class="form-select text-white-50" style="background-color: rgba(0,0,0,0.3); padding: 10px;">
+          <select name="proyecto_id" id="id_proyecto_id" class="form-select bg-dark text-white border-secondary" style="padding: 10px;">
             <option value="">— Dejar sin asignar (liberar stand) —</option>
-            {% for proyecto in proyectos %}
-              <option value="{{ proyecto.pk }}" {% if asignacion_actual and asignacion_actual.proyecto == proyecto %}selected{% endif %}>
-                {{ proyecto.titulo }} — {{ proyecto.carrera.clave }}
-                ({{ proyecto.mesas_requeridas|default:1 }} 
-                 mesa{{ proyecto.mesas_requeridas|default:1|pluralize }})
-                {% if proyecto.mesas_requeridas == 3 and not proyecto.mesas_autorizadas %}
-                  ⚠️ Sin autorizar
-                {% endif %}
+            {% for p in proyectos %}
+              <option value="{{ p.id }}" {% if asignacion_actual and asignacion_actual.proyecto_id == p.id %}selected{% endif %}>
+                [{{ p.carrera.clave|default:"SIN-CARRERA" }} - {{ p.grupo|default:"S/G" }}] {{ p.titulo }}
               </option>
             {% endfor %}
           </select>
