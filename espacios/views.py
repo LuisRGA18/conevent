@@ -60,7 +60,16 @@ def gestionar_stands_view(request):
             except ValueError:
                 messages.error(request, "Fila y Columna deben ser números enteros positivos.")
 
-    stands = Stand.objects.all().order_by('planta__nivel', 'numero').select_related('planta')
+    from usuarios.views import get_evento_activo
+    evento_activo = get_evento_activo(request)
+
+    stands_qs = Stand.objects.select_related('planta', 'planta__recinto')
+    if evento_activo and evento_activo.recinto:
+        stands_qs = stands_qs.filter(planta__recinto=evento_activo.recinto)
+    else:
+        stands_qs = stands_qs.filter(planta__recinto__nombre__icontains='Edificio K')
+
+    stands = stands_qs.order_by('planta__nivel', 'numero')
     
     solicitudes_cambio = AsignacionStand.objects.filter(
         cambio_solicitado=True,
