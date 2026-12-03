@@ -132,8 +132,14 @@ def generar_qr_lote_pdf_view(request):
     """
     if request.user.rol != 'ADMIN':
         return HttpResponse("Acceso denegado", status=403)
-        
-    items = ItemInventario.objects.all().order_by('nombre').select_related('stand_asignado')
+
+    from usuarios.views import get_evento_activo
+    evento_activo = get_evento_activo(request)
+
+    if evento_activo:
+        items = ItemInventario.objects.filter(evento=evento_activo).order_by('nombre').select_related('stand_asignado')
+    else:
+        items = ItemInventario.objects.none()
     
     response = HttpResponse(content_type='application/pdf')
     response['Content-Disposition'] = 'attachment; filename="qr_codes_lote.pdf"'
@@ -162,7 +168,8 @@ def generar_qr_lote_pdf_view(request):
         alignment=1
     )
     
-    story.append(Paragraph("Códigos QR de Inventario - ConEvent", title_style))
+    titulo_pdf = f"Códigos QR de Inventario - {evento_activo.nombre}" if evento_activo else "Códigos QR de Inventario - ConEvent"
+    story.append(Paragraph(titulo_pdf, title_style))
     story.append(Spacer(1, 10))
     
     data = []
