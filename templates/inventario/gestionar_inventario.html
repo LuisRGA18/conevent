@@ -109,6 +109,10 @@
                                                 {% csrf_token %}
                                                 <div class="modal-body">
                                                   <div class="mb-3">
+                                                    <label class="form-label small text-white-50">Descripción o N/S (Opcional)</label>
+                                                    <input type="text" name="descripcion" class="form-control bg-dark text-white border-secondary" value="{{ item.descripcion|default:'' }}" placeholder="Ej. Mesa plástica blanca, NS: 12345">
+                                                  </div>
+                                                  <div class="mb-3">
                                                     <label class="form-label small text-white-50">Estatus del Mobiliario</label>
                                                     <select name="estatus" class="form-select bg-dark text-white border-secondary">
                                                       {% for code, label in estatus_choices %}

@@ -182,9 +182,14 @@
                         <span class="badge-status {{ item.estado }}">{{ item.get_estado_display }}</span>
                     </div>
 
-                    <p class="text-muted mb-4">
-                        {% if item.descripcion %}{{ item.descripcion }}{% else %}Sin descripción disponible para este ítem.{% endif %}
-                    </p>
+                    {% if item.descripcion %}
+                    <div class="p-3 rounded mb-4" style="background-color: rgba(15, 23, 42, 0.5); border: 1px solid rgba(56, 189, 248, 0.2);">
+                        <small class="text-info d-block fw-semibold mb-1"><i class="fas fa-tag me-1"></i>Descripción / N/S:</small>
+                        <span class="text-white">{{ item.descripcion }}</span>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-4">Sin descripción / N/S disponible para este ítem.</p>
+                    {% endif %}
 
                     <div class="border-top border-secondary pt-3 mt-3">
                         <div class="row g-3">

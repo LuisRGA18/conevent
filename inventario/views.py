@@ -310,6 +310,7 @@ def cambiar_estado_item_view(request, item_id):
         nuevo_estado = request.POST.get('estado', '').strip()
         nuevo_estatus = request.POST.get('estatus', '').strip()
         observaciones = request.POST.get('observaciones_incidencia', None)
+        nueva_descripcion = request.POST.get('descripcion', None)
 
         actualizado = False
         if nuevo_estado in ['bueno', 'regular', 'malo']:
@@ -322,6 +323,10 @@ def cambiar_estado_item_view(request, item_id):
 
         if observaciones is not None:
             item.observaciones_incidencia = observaciones.strip()
+            actualizado = True
+
+        if nueva_descripcion is not None:
+            item.descripcion = nueva_descripcion.strip()
             actualizado = True
 
         if actualizado:
