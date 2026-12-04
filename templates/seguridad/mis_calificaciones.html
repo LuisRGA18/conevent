@@ -65,35 +65,75 @@
                     <div class="card-header border-secondary bg-transparent py-3">
                         <h5 class="m-0"><i class="fas fa-comment-dots text-info me-2"></i>Retroalimentación de Evaluadores</h5>
                     </div>
-                    <div class="card-body" style="max-height: 450px; overflow-y: auto;">
-                        {% for evaluacion in proyecto.evaluaciones.all %}
-                            <div class="mb-4 {% if not forloop.last %}border-bottom border-secondary pb-3{% endif %}">
-                                <div class="d-flex justify-content-between align-items-center mb-2">
-                                    <h6 class="text-white mb-0">
-                                        <i class="fas fa-user-tie me-2 text-muted"></i>{{ evaluacion.evaluador.get_full_name|default:evaluacion.evaluador.username }}
-                                    </h6>
-                                    <span class="badge bg-success">Nota: {{ evaluacion.calificacion_final }}</span>
-                                </div>
-                                <p class="mb-1 text-muted small">Comentarios y Observaciones:</p>
-                                <div class="p-3 rounded bg-black bg-opacity-20 border border-secondary text-white-50 fst-italic mb-2">
-                                    {% if evaluacion.comentarios %}
-                                        "{{ evaluacion.comentarios }}"
-                                    {% else %}
-                                        <span class="text-muted">El evaluador no ingresó comentarios adicionales.</span>
-                                    {% endif %}
-                                </div>
-                                <div class="text-muted small text-end" style="font-size: 0.75rem;">
-                                    <strong>Fecha de evaluación:</strong>
-                                    {% if evaluacion.fecha_evaluacion %}
-                                        {{ evaluacion.fecha_evaluacion|date:"d/m/Y H:i" }}
-                                    {% else %}
-                                        No disponible
-                                    {% endif %}
-                                </div>
+                    <div class="card-body" style="max-height: 550px; overflow-y: auto;">
+                        {% if not evaluaciones and not evaluaciones_externas %}
+                            <div class="text-center py-5">
+                                <i class="fas fa-hourglass-half text-warning fs-2 mb-2 d-block"></i>
+                                <p class="text-muted mb-0">En proceso de evaluación. No hay evaluaciones docentes ni externas registradas aún para este evento.</p>
                             </div>
-                        {% empty %}
-                            <p class="text-muted text-center py-4">No hay evaluaciones registradas aún.</p>
-                        {% endfor %}
+                        {% else %}
+                            <!-- 1. Evaluación Docente / Académica -->
+                            <h6 class="text-info fw-bold border-bottom border-secondary pb-2 mb-3">
+                                <i class="fas fa-chalkboard-teacher me-2"></i>Evaluación Docente / Académica
+                            </h6>
+                            {% for evaluacion in evaluaciones %}
+                                <div class="mb-4 {% if not forloop.last %}border-bottom border-secondary pb-3{% endif %}">
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="text-white mb-0">
+                                            <i class="fas fa-user-tie me-2 text-muted"></i>{{ evaluacion.evaluador.get_full_name|default:evaluacion.evaluador.username }}
+                                        </h6>
+                                        <span class="badge bg-success">Nota: {{ evaluacion.calificacion_final }}</span>
+                                    </div>
+                                    <p class="mb-1 text-muted small">Comentarios y Observaciones:</p>
+                                    <div class="p-3 rounded bg-black bg-opacity-20 border border-secondary text-white-50 fst-italic mb-2">
+                                        {% if evaluacion.comentarios %}
+                                            "{{ evaluacion.comentarios }}"
+                                        {% else %}
+                                            <span class="text-muted">El evaluador no ingresó comentarios adicionales.</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="text-muted small text-end" style="font-size: 0.75rem;">
+                                        <strong>Fecha de evaluación:</strong>
+                                        {% if evaluacion.fecha_evaluacion %}
+                                            {{ evaluacion.fecha_evaluacion|date:"d/m/Y H:i" }}
+                                        {% else %}
+                                            No disponible
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% empty %}
+                                <p class="text-muted small mb-4">Sin evaluación docente registrada aún.</p>
+                            {% endfor %}
+
+                            <!-- 2. Evaluaciones de Visitantes / Externos -->
+                            <div class="d-flex justify-content-between align-items-center border-bottom border-secondary pb-2 mb-3 mt-4">
+                                <h6 class="text-success fw-bold mb-0">
+                                    <i class="fas fa-users me-2"></i>Evaluaciones de Visitantes / Externos
+                                </h6>
+                                {% if promedio_externo is not None %}
+                                    <span class="badge bg-info text-dark">Promedio Externo: {{ promedio_externo }}</span>
+                                {% endif %}
+                            </div>
+                            {% for ext in evaluaciones_externas %}
+                                <div class="mb-3 p-3 rounded bg-black bg-opacity-20 border border-secondary">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="text-white fw-semibold small">
+                                            <i class="fas fa-user me-1 text-info"></i>{{ ext.nombre_evaluador|default:"Visitante Externo" }}
+                                        </span>
+                                        <span class="badge bg-primary">
+                                            {% if ext.puntaje is not None %}{{ ext.puntaje }}{% else %}{{ ext.calificacion }}{% endif %}
+                                        </span>
+                                    </div>
+                                    {% if ext.comentarios %}
+                                        <p class="text-white-50 small fst-italic mb-0 mt-1">"{{ ext.comentarios }}"</p>
+                                    {% else %}
+                                        <p class="text-muted small mb-0 mt-1">Sin comentarios adicionales.</p>
+                                    {% endif %}
+                                </div>
+                            {% empty %}
+                                <p class="text-muted small mb-0">Sin evaluaciones externas registradas aún.</p>
+                            {% endfor %}
+                        {% endif %}
                     </div>
                 </div>
             </div>

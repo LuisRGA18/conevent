@@ -126,8 +126,8 @@ class DashboardReportView(APIView):
             })
         
         # 5. Top 5 Proyectos mejor calificados (con desglose Docente, Externo y Grupo)
-        top_proy_qs = proyectos_base.filter(calificacion_final__isnull=False).select_related('carrera').prefetch_related('evaluaciones', 'evaluaciones_externas').order_by('-calificacion_final', 'titulo')[:5]
-        top_proyectos = []
+        top_proy_qs = proyectos_base.select_related('carrera').prefetch_related('evaluaciones', 'evaluaciones_externas')
+        candidatos_top = []
         for p in top_proy_qs:
             doc_vals = [float(e.calificacion_final) for e in p.evaluaciones.all() if e.calificacion_final is not None]
             prom_doc_p = round(sum(doc_vals) / len(doc_vals), 2) if doc_vals else (round(float(p.calificacion_final), 2) if p.calificacion_final is not None else None)
@@ -146,7 +146,13 @@ class DashboardReportView(APIView):
                     ext_vals.append(mapa_cualitativo[cal])
             prom_ext_p = round(sum(ext_vals) / len(ext_vals), 2) if ext_vals else None
 
-            top_proyectos.append({
+            if prom_doc_p is None and prom_ext_p is None:
+                continue
+
+            notas_disp = [n for n in (prom_doc_p, prom_ext_p) if n is not None]
+            calificacion_orden = round(sum(notas_disp) / len(notas_disp), 2)
+
+            candidatos_top.append({
                 'id': p.id,
                 'codigo': p.codigo or f"EQU-{str(p.id).zfill(3)}",
                 'titulo': p.titulo,
@@ -154,8 +160,11 @@ class DashboardReportView(APIView):
                 'grupo': p.grupo or 'S/G',
                 'promedio_docente': prom_doc_p,
                 'promedio_externo': prom_ext_p,
-                'calificacion': round(float(p.calificacion_final), 2) if p.calificacion_final is not None else 0.0,
+                'calificacion': calificacion_orden,
             })
+
+        candidatos_top.sort(key=lambda x: (-x['calificacion'], x['titulo']))
+        top_proyectos = candidatos_top[:5]
         
         # 6. Distribución de stands por zona
         stands_qs = Stand.objects.values('zona').annotate(

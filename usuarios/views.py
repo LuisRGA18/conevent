@@ -918,12 +918,30 @@ def ver_calificacion_view(request):
 
     proyecto = get_proyecto_alumno(request.user, evento)
 
-    evaluaciones = list(proyecto.evaluaciones.all()) if proyecto else []
+    evaluaciones = list(proyecto.evaluaciones.select_related('evaluador').all()) if proyecto else []
+    evaluaciones_externas = list(proyecto.evaluaciones_externas.all().order_by('-id')) if proyecto else []
+
+    mapa_cualitativo = {'AU': 10.0, 'DE': 9.0, 'SA': 8.0, 'NA': 6.0}
+    ext_vals = []
+    for ev in evaluaciones_externas:
+        val = getattr(ev, 'puntaje', None)
+        if val is not None:
+            try:
+                ext_vals.append(float(val))
+                continue
+            except (ValueError, TypeError):
+                pass
+        cal = str(getattr(ev, 'calificacion', '') or '').strip().upper()
+        if cal in mapa_cualitativo:
+            ext_vals.append(mapa_cualitativo[cal])
+    promedio_externo = round(sum(ext_vals) / len(ext_vals), 2) if ext_vals else None
 
     context = {
         'proyecto': proyecto,
         'evaluaciones': evaluaciones,
         'evaluacion': evaluaciones[0] if evaluaciones else None,
+        'evaluaciones_externas': evaluaciones_externas,
+        'promedio_externo': promedio_externo,
         'evento_activo': evento,
     }
     return render(request, 'seguridad/mis_calificaciones.html', context)
