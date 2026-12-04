@@ -71,6 +71,6 @@ class CriterioEvaluacionAdmin(admin.ModelAdmin):
 
 @admin.register(EvaluacionExterna)
 class EvaluacionExternaAdmin(admin.ModelAdmin):
-    list_display = ('proyecto', 'nombre_visitante', 'empresa_procedencia', 'calificacion', 'fecha_registro')
-    list_filter = ('calificacion', 'proyecto__evento', 'fecha_registro')
+    list_display = ('proyecto', 'nombre_visitante', 'empresa_procedencia', 'calificacion')
+    list_filter = ('calificacion', 'proyecto__evento')
     search_fields = ('nombre_visitante', 'empresa_procedencia', 'proyecto__titulo', 'proyecto__codigo', 'comentario')
