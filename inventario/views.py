@@ -261,7 +261,7 @@ def gestionar_inventario_view(request):
                 
             ItemInventario.objects.create(
                 evento=evento_activo,
-                nombre=nombre,
+                nombre=nombre[:250],
                 descripcion=descripcion,
                 estado=estado,
                 estatus=estatus if estatus in dict(ItemInventario.ESTATUS_CHOICES) else 'PRESTADO',

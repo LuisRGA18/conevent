@@ -16,7 +16,7 @@ class ItemInventario(models.Model):
     ]
 
     uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, verbose_name="Código UUID (para QR)")
-    nombre = models.CharField(max_length=100, verbose_name="Nombre del mobiliario/equipo")
+    nombre = models.CharField(max_length=255, verbose_name="Nombre del mobiliario/equipo")
     descripcion = models.TextField(blank=True, verbose_name="Descripción o número de serie")
     estado = models.CharField(max_length=15, choices=ESTADO_CHOICES, default='bueno', verbose_name="Estado físico")
     estatus = models.CharField(max_length=20, choices=ESTATUS_CHOICES, default='PRESTADO', verbose_name="Estatus de préstamo")
