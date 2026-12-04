@@ -37,7 +37,7 @@ class IntegranteAdmin(admin.ModelAdmin):
     list_filter = ('es_lider', 'proyecto__carrera')
     search_fields = ('nombre_completo', 'matricula', 'proyecto__titulo')
 
-from .models import Usuario, Carrera, Proyecto, Integrante, Evaluacion, CriterioEvaluacion, DetalleEvaluacion, Evento, ParticipacionEvento
+from .models import Usuario, Carrera, Proyecto, Integrante, Evaluacion, CriterioEvaluacion, DetalleEvaluacion, Evento, ParticipacionEvento, EvaluacionExterna
 
 @admin.register(Evento)
 class EventoAdmin(admin.ModelAdmin):
@@ -68,3 +68,9 @@ class CriterioEvaluacionAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'evento', 'peso', 'activo')
     list_filter = ('evento', 'activo')
     search_fields = ('nombre', 'descripcion')
+
+@admin.register(EvaluacionExterna)
+class EvaluacionExternaAdmin(admin.ModelAdmin):
+    list_display = ('proyecto', 'nombre_visitante', 'empresa_procedencia', 'calificacion', 'fecha_registro')
+    list_filter = ('calificacion', 'proyecto__evento', 'fecha_registro')
+    search_fields = ('nombre_visitante', 'empresa_procedencia', 'proyecto__titulo', 'proyecto__codigo', 'comentario')
