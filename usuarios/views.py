@@ -936,11 +936,16 @@ def ver_calificacion_view(request):
             ext_vals.append(mapa_cualitativo[cal])
     promedio_externo = round(sum(ext_vals) / len(ext_vals), 2) if ext_vals else None
 
+    doc_vals = [float(e.calificacion_final) for e in evaluaciones if e.calificacion_final is not None]
+    promedio_docente = round(sum(doc_vals) / len(doc_vals), 2) if doc_vals else None
+
     context = {
         'proyecto': proyecto,
         'evaluaciones': evaluaciones,
+        'evaluaciones_docentes': evaluaciones,
         'evaluacion': evaluaciones[0] if evaluaciones else None,
         'evaluaciones_externas': evaluaciones_externas,
+        'promedio_docente': promedio_docente,
         'promedio_externo': promedio_externo,
         'evento_activo': evento,
     }
