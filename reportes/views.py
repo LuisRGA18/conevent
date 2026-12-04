@@ -80,52 +80,87 @@ def exportar_calificaciones_pdf_view(request):
         textColor=colors.white
     )
     
+    from usuarios.views import get_evento_activo
+    evento_activo = get_evento_activo(request)
+
     # Título del Evento
-    story.append(Paragraph("CONEVENT — UTEQ", title_style))
+    titulo_evento = f"CONEVENT — {evento_activo.nombre}" if evento_activo else "CONEVENT — UTEQ"
+    story.append(Paragraph(titulo_evento, title_style))
     fecha_str = timezone.now().strftime("%d/%m/%Y %H:%M")
     story.append(Paragraph(f"Reporte Oficial de Calificaciones Finales · Generado el: {fecha_str}", subtitle_style))
     story.append(Spacer(1, 10))
     
     # Definición de anchos de columnas (Usable horizontal = 720)
-    col_widths = [45, 140, 90, 70, 80, 110, 80, 45, 60]
+    col_widths = [45, 130, 55, 65, 110, 85, 45, 45, 50, 90]
     
     table_data = []
     # Fila de cabecera
     table_data.append([
         Paragraph("Código", cell_header_style),
         Paragraph("Título del Proyecto", cell_header_style),
-        Paragraph("Carrera", cell_header_style),
-        Paragraph("Categoría", cell_header_style),
+        Paragraph("Carrera / Grupo", cell_header_style),
         Paragraph("Líder / Creador", cell_header_style),
         Paragraph("Integrantes", cell_header_style),
         Paragraph("Evaluador", cell_header_style),
-        Paragraph("Nota", cell_header_style),
+        Paragraph("Nota Doc.", cell_header_style),
+        Paragraph("Nota Ext.", cell_header_style),
+        Paragraph("Prom. Final", cell_header_style),
         Paragraph("Estatus", cell_header_style),
     ])
     
-    proyectos = Proyecto.objects.all().select_related('carrera', 'creado_por').prefetch_related('miembros', 'evaluadores')
+    proyectos_qs = Proyecto.objects.filter(evento=evento_activo) if evento_activo else Proyecto.objects.all()
+    proyectos = proyectos_qs.select_related('carrera', 'creado_por').prefetch_related(
+        'miembros', 'evaluadores', 'evaluaciones', 'evaluaciones_externas'
+    ).order_by('carrera__clave', 'grupo', 'titulo')
     
-    cat_map = dict(Proyecto.CATEGORIA_CHOICES)
     estatus_map = dict(Proyecto.ESTATUS_CHOICES)
+    mapa_cualitativo = {'AU': 10.0, 'DE': 9.0, 'SA': 8.0, 'NA': 6.0}
     
     for p in proyectos:
         integrantes_list = [m.nombre_completo for m in p.miembros.all()]
         integrantes_str = ", ".join(integrantes_list)
         
-        creador_str = f"{p.creado_por.first_name} {p.creado_por.last_name}" if p.creado_por.first_name else p.creado_por.username
-        evaluador_str = ", ".join([f"{ev.first_name} {ev.last_name}" if ev.first_name else ev.username for ev in p.evaluadores.all()])
-            
-        calif_str = f"{p.calificacion:.2f}" if p.calificacion is not None else 'N/A'
+        creador_str = f"{p.creado_por.first_name} {p.creado_por.last_name}" if p.creado_por and p.creado_por.first_name else (p.creado_por.username if p.creado_por else "N/A")
+        evaluador_str = ", ".join([f"{ev.first_name} {ev.last_name}" if ev.first_name else ev.username for ev in p.evaluadores.all()]) or "Sin asignar"
+
+        # Promedio Docente
+        doc_vals = [float(e.calificacion_final) for e in p.evaluaciones.all() if e.calificacion_final is not None]
+        prom_doc = round(sum(doc_vals) / len(doc_vals), 2) if doc_vals else (round(float(p.calificacion_final), 2) if p.calificacion_final is not None else None)
+
+        # Promedio Externo
+        ext_vals = []
+        for ev in p.evaluaciones_externas.all():
+            val = getattr(ev, 'puntaje', None)
+            if val is not None:
+                try:
+                    ext_vals.append(float(val))
+                    continue
+                except (ValueError, TypeError):
+                    pass
+            cal = str(getattr(ev, 'calificacion', '') or '').strip().upper()
+            if cal in mapa_cualitativo:
+                ext_vals.append(mapa_cualitativo[cal])
+        prom_ext = round(sum(ext_vals) / len(ext_vals), 2) if ext_vals else None
+
+        # Promedio Final Combinado
+        notas_disp = [n for n in (prom_doc, prom_ext) if n is not None]
+        prom_final = round(sum(notas_disp) / len(notas_disp), 2) if notas_disp else None
+
+        doc_str = f"{prom_doc:.2f}" if prom_doc is not None else 'Sin eval.'
+        ext_str = f"{prom_ext:.2f}" if prom_ext is not None else 'Sin eval.'
+        final_str = f"{prom_final:.2f}" if prom_final is not None else 'N/A'
+        carrera_grupo = f"{p.carrera.clave if p.carrera else 'S/C'} - {p.grupo or 'S/G'}"
         
         table_data.append([
-            Paragraph(p.codigo, cell_style),
+            Paragraph(p.codigo or f"EQU-{p.id}", cell_style),
             Paragraph(p.titulo, cell_style),
-            Paragraph(p.carrera.clave if p.carrera else 'S/C', cell_style),
-            Paragraph(cat_map.get(p.categoria, p.categoria).capitalize(), cell_style),
+            Paragraph(carrera_grupo, cell_style),
             Paragraph(creador_str, cell_style),
             Paragraph(integrantes_str, cell_style),
             Paragraph(evaluador_str, cell_style),
-            Paragraph(calif_str, cell_style),
+            Paragraph(doc_str, cell_style),
+            Paragraph(ext_str, cell_style),
+            Paragraph(final_str, cell_style),
             Paragraph(estatus_map.get(p.estatus, p.estatus), cell_style),
         ])
         
