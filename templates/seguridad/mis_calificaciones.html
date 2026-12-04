@@ -121,14 +121,20 @@
                             {% for ext in evaluaciones_externas %}
                                 <div class="mb-3 p-3 rounded bg-black bg-opacity-20 border border-secondary">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="text-white fw-semibold small">
-                                            <i class="fas fa-user me-1 text-info"></i>{{ ext.nombre_evaluador|default:"Visitante Externo" }}
-                                        </span>
+                                        <div class="fw-bold text-white small">
+                                            <i class="fas fa-user-check me-2 text-info"></i>
+                                            {{ ext.nombre_visitante|default:"Visitante Anónimo" }}
+                                            {% if ext.empresa_procedencia %}
+                                                <span class="text-muted fw-normal"> | {{ ext.empresa_procedencia }}</span>
+                                            {% endif %}
+                                        </div>
                                         <span class="badge bg-primary">
                                             {% if ext.puntaje is not None %}{{ ext.puntaje }}{% else %}{{ ext.calificacion }}{% endif %}
                                         </span>
                                     </div>
-                                    {% if ext.comentarios %}
+                                    {% if ext.comentario %}
+                                        <p class="text-white-50 small fst-italic mb-0 mt-1">"{{ ext.comentario }}"</p>
+                                    {% elif ext.comentarios %}
                                         <p class="text-white-50 small fst-italic mb-0 mt-1">"{{ ext.comentarios }}"</p>
                                     {% else %}
                                         <p class="text-muted small mb-0 mt-1">Sin comentarios adicionales.</p>
