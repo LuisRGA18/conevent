@@ -1,6 +1,6 @@
 import csv
 from django.http import HttpResponse
-from django.db.models import Count, Avg
+from django.db.models import Count, Avg, Q
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -28,8 +28,12 @@ class DashboardReportView(APIView):
         # 1. Métricas generales
         total_usuarios = Usuario.objects.count()
         total_proyectos = proyectos_base.count()
-        proyectos_evaluados = proyectos_base.filter(calificacion_final__isnull=False).count()
-        proyectos_sin_evaluar = proyectos_base.filter(calificacion_final__isnull=True).count()
+        proyectos_evaluados = proyectos_base.filter(
+            Q(calificacion_final__isnull=False) |
+            Q(evaluaciones__isnull=False) |
+            Q(evaluaciones_externas__isnull=False)
+        ).distinct().count()
+        proyectos_sin_evaluar = max(0, total_proyectos - proyectos_evaluados)
         total_stands = Stand.objects.count()
         stands_ocupados = AsignacionStand.objects.filter(proyecto__evento=evento_activo, activa=True).count() if evento_activo else AsignacionStand.objects.filter(activa=True).count()
         stands_libres = max(0, Stand.objects.filter(esta_activo=True).count() - stands_ocupados)
